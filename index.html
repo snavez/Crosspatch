@@ -31,7 +31,8 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 .hb{display:flex;gap:6px;align-items:center}
 .ghost{background:none;border:2px solid var(--line);border-radius:8px;padding:2px 10px;font-weight:700;font-size:13px;min-height:34px}
 .icon{width:36px;padding:0;display:grid;place-items:center}
-.icon svg{width:20px;height:20px}
+.icon svg{width:22px;height:22px}
+.ghost.icon{border-color:transparent}.ghost.icon:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .score{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;margin:5px 0 0;flex:none;align-items:center}
 .goal{text-align:center;font-size:11px;font-weight:800;line-height:1.05;color:var(--mute)}.goal b{display:block;font-size:20px;color:var(--ink)}
 .pips{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}.pips i{width:8px;height:8px;border-radius:50%;border:2px solid var(--c)}.pips i.on{background:var(--c)}
@@ -59,7 +60,7 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 </style>
 <header><h1>Crosspatch</h1><span class="hb" id="tools">
 <button class="ghost" id="giveBtn" hidden>Reveal</button>
-<button class="ghost" id="newBtn">New</button>
+<button class="ghost icon" id="newBtn" title="New game" aria-label="New game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 7.3v9.4M7.3 12h9.4"/></svg></button>
 <button class="ghost icon" id="helpBtn" title="Tutorial" aria-label="Tutorial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1.3c0 2-3 2.5-3 4.3"/><circle cx="12" cy="17.8" r=".6" fill="currentColor"/></svg></button>
 <button class="ghost icon" id="gearBtn" title="Game and personal settings" aria-label="Game and personal settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M9.84 4.92 L10.09 2.18 L13.91 2.18 L14.16 4.92 L15.47 5.47 L17.59 3.71 L20.29 6.41 L18.53 8.53 L19.08 9.84 L21.82 10.09 L21.82 13.91 L19.08 14.16 L18.53 15.47 L20.29 17.59 L17.59 20.29 L15.47 18.53 L14.16 19.08 L13.91 21.82 L10.09 21.82 L9.84 19.08 L8.53 18.53 L6.41 20.29 L3.71 17.59 L5.47 15.47 L4.92 14.16 L2.18 13.91 L2.18 10.09 L4.92 9.84 L5.47 8.53 L3.71 6.41 L6.41 3.71 L8.53 5.47Z"/><circle cx="12" cy="12" r="2.9"/></svg></button></span></header>
 <div class="score" id="score"></div>
@@ -717,7 +718,7 @@ const stopWith=(t,html)=>{wsClose();store.del("xwdl-net");waitCard(t,html)};
 function onSrv(m){
   if(m.t==="hb"||m.t==="ok")return;
   if(m.t==="lobby"){if(m.phase==="expired")return stopWith("Invite expired",`<p>Nobody accepted within ${INVITE_MIN} minutes. Start a new game to send a fresh invite.</p>`);return showInviteWait(m)}
-  if(m.t==="view"){const first=!G||G.gid!==m.gid;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now()});return onView(m)}
+  if(m.t==="view"){const first=!G||G.gid!==m.gid;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
   if(m.t==="taken"){netCode=[0,0,0,0].map(()=>pick([...CODECH])).join("");return wsOpen({mode:"create",code:netCode,token:myToken,name:$("n1").value.trim(),s:settingsStr()})}
   if(m.t==="full")return stopWith("Game in progress","<p>That game already has two players.</p>");
   if(m.t==="expired")return stopWith("Invite expired","<p>This invitation has run out. Ask them to send a new one.</p>");
@@ -860,7 +861,7 @@ function syncSetup(){
 function showSetup(){closeAll();$("end").classList.remove("show");resumeOffers();syncSetup();$("setup").classList.add("show")}
 function resumeOffers(){
   const g=store.get("xwdl-net",null);let html="";
-  if(g&&g.code&&Date.now()-g.t<6*3600e3)html=`<div class="resume"><p>You have an online game in progress (code ${esc(g.code)})</p><button class="go me" id="resG">Rejoin</button><button class="ghost" id="resX" style="width:100%;margin-top:6px;min-height:38px">Forget it</button></div>`;
+  if(liveSaved(g))html=`<div class="resume"><p>You have an online game in progress (code ${esc(g.code)})</p><button class="go me" id="resG">Rejoin</button><button class="ghost" id="resX" style="width:100%;margin-top:6px;min-height:38px">Forget it</button></div>`;
   $("resumeBox").innerHTML=html;
   if($("resX"))$("resX").onclick=forgetSaved;
   if($("resG"))$("resG").onclick=()=>{mode="online";joinGame(g.code)};
@@ -872,9 +873,12 @@ $("startBtn").onclick=()=>{
 };
 $("readyBtn").onclick=imReady;
 $("handBtn").onclick=()=>{$("hand").classList.remove("show");render()};
+// a saved online game is worth rejoining while it is in play (up to 6 h idle); once it is over, only briefly (for a rematch)
+const NEWICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 7.3v9.4M7.3 12h9.4"/></svg>';
+function liveSaved(g){return !!(g&&g.code&&Date.now()-g.t<(g.over?15*60e3:6*3600e3))}
 function forgetSaved(){store.del("xwdl-net");resumeOffers()}
 $("newBtn").onclick=()=>{if(shown("setup")){forgetSaved();return}if(G&&G.phase!=="over"&&NET&&!confirmNew())return;netClose();stopClock();busy=false;thinking=false;$("giveBtn").hidden=true;showSetup()};
-function confirmNew(){const b=$("newBtn");if(b.dataset.arm){delete b.dataset.arm;b.textContent="New";store.del("xwdl-net");return true}b.dataset.arm=1;b.textContent="Quit game?";setTimeout(()=>{delete b.dataset.arm;b.textContent="New"},2500);return false}
+function confirmNew(){const b=$("newBtn");const icon=()=>{b.innerHTML=NEWICON;b.classList.add("icon")};if(b.dataset.arm){delete b.dataset.arm;icon();store.del("xwdl-net");return true}b.dataset.arm=1;b.classList.remove("icon");b.textContent="Quit game?";setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;icon()}},2500);return false}
 $("againBtn").onclick=()=>{
   if(!$("keepBtn").hidden)return NET==="srv"?send({t:"reveal"}):reveal();
   if(NET==="srv"){$("end").classList.remove("show");setMsg("Rematch!");return send({t:"again"})}
@@ -972,7 +976,7 @@ function demoWin(el){el.onclick=null;
   const K={};[["0","slyly"],["2","privy"],["4","adorn"]].forEach(([r,w])=>[...w].forEach((c,i)=>K[r+","+i]=c));K["1,1"]="u";K["3,1"]="i";
   el.innerHTML=`<div class="score dbar" style="margin:0"><div class="pl on" style="--c:var(--me)"><span><span class="nm">OctorDoctopus</span>${pips(3)}</span><b>3</b></div><div class="goal">First to<b>3</b></div><div class="pl" style="--c:var(--opp)"><span><span class="nm">Mr_Kerosene</span>${pips(1)}</span><b>1</b></div></div>
   ${miniBoard(null,K)}<div class="cap">Three words first: the octopus wins, even with a word (L?V?R) still hidden.</div>`}
-function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>Crosspatch</b><span class="hb"><span class="ghost">New</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
+function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>Crosspatch</b><span class="hb"><span class="ghost icon">${$("newBtn").querySelector("svg").outerHTML}</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
   <div class="cap">↑ The cog sits top right on every screen</div>
   <ul class="terms dbar" style="margin:0"><li>Game: battle or co-op, timed turns, blitz, difficulty (normal, challenging, insane), spelling, who starts</li><li>Personal: lock in teals, light or dark, buzz on your turn</li></ul>`}
 
@@ -1020,7 +1024,7 @@ applyGame();
   const q=new URLSearchParams(location.search),j=(q.get("join")||"").toUpperCase();
   if(/^[A-Z0-9]{4}$/.test(j)){
     const g=store.get("xwdl-net",null);
-    if(g&&g.code===j&&Date.now()-g.t<6*3600e3){mode="online";joinGame(j)}   // reopened the same link: just rejoin
+    if(liveSaved(g)&&g.code===j){mode="online";joinGame(j)}   // reopened the same link: just rejoin
     else showInvite(j,q.get("from"),q.get("g"));
     $("code").value=j;net="join";segSet("netSeg","join");
   }else showSetup();
