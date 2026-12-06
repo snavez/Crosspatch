@@ -6,6 +6,8 @@ import DATA from "./words.js";
 const IDS = ["A1", "A2", "A3", "D1", "D2"], WIN = 3, BANK = 180, INVITE_MS = 15 * 60e3;
 // insane mode: a teal stays on the board this long after it is found (ms), unless its word is solved
 export const LIFE = 30e3;
+// co-op: the team shares this many turns (even, so each player gets the same number)
+export const COOP_TURNS = { normal: 16, challenging: 12, insane: 10 };
 const row = r => [0, 1, 2, 3, 4].map(c => [r, c]), col = c => [0, 1, 2, 3, 4].map(r => [r, c]);
 const SLOTS = { A1: row(0), A2: row(2), A3: row(4), D1: col(1), D2: col(3) };
 const slotsAt = (r, c) => IDS.filter(s => SLOTS[s].some(([a, b]) => a === r && b === c));
@@ -41,12 +43,13 @@ function score(ans, g) {
   return r.join("");
 }
 export function parseSettings(s) {
-  const [sp, tm, df, st] = String(s || "").split("-");
+  const [sp, tm, df, st, md] = String(s || "").split("-");
   return {
     spell: sp === "us" ? "us" : "uk",
     timer: ["0", "60", "20", "bank"].includes(tm) ? tm : "0",
     diff: { n: "normal", c: "challenging", i: "insane" }[df] || "normal",
     starter: st === "0" ? 0 : 1, // 0 = host starts, 1 = guest starts
+    mode: md === "c" ? "coop" : "battle",
   };
 }
 
@@ -105,7 +108,7 @@ export class Room {
     if (d.t === "reveal" && (st.phase === "won" || st.phase === "bonus")) { this.finish(); return; }
     if (d.t === "again" && st.phase === "over") { this.newGame(g.starter ^ 1); return; }
     // between games either player can propose new settings; the other accepts or declines
-    if (d.t === "propose" && st.phase === "over") { const n = parseSettings(d.s); st.proposal = { from: seat, s: { spell: n.spell, timer: n.timer, diff: n.diff } }; st.answer = null; this.save(); return this.broadcast(); }
+    if (d.t === "propose" && st.phase === "over") { const n = parseSettings(d.s); st.proposal = { from: seat, s: { spell: n.spell, timer: n.timer, diff: n.diff, mode: n.mode } }; st.answer = null; this.save(); return this.broadcast(); }
     if (d.t === "answer" && st.proposal && st.proposal.from !== seat) { if (d.ok) Object.assign(st.settings, st.proposal.s); st.answer = { by: seat, ok: !!d.ok, s: st.proposal.s }; st.proposal = null; this.save(); return this.broadcast(); }
     if (d.t === "withdraw" && st.proposal && st.proposal.from === seat) { st.proposal = null; this.save(); return this.broadcast(); }
   }
@@ -116,7 +119,8 @@ export class Room {
     st.gid++; st.proposal = null; st.answer = null;
     st.game = { gid: st.gid, ans: makeGrid(s.spell), known: {}, kt: {}, tc: 0, solved: {}, turn: starter, starter,
       P: [0, 1].map(() => ({ pts: 0, bank: BANK, h: EMPTY() })), ready: [false, false], goAt: 0, deadline: 0, turnStart: 0,
-      winner: null, flag: false, mv: 0, fresh: [], msg: `${st.seats[starter].name} to start.` };
+      winner: null, flag: false, mv: 0, fresh: [], msg: `${st.seats[starter].name} to start.`,
+      coop: s.mode === "coop", left: COOP_TURNS[s.diff] || 16, team: null };
     st.phase = s.timer === "0" ? "play" : "ready";
     if (st.phase === "play") this.startTurn();
     this.save(); this.broadcast();
@@ -156,6 +160,12 @@ export class Room {
     const vis = this.seen(), done = IDS.filter(s => g.solved[s] === undefined && (s === slot && fb === "GGGGG" || SLOTS[s].every(([r, c]) => vis[r + "," + c])));
     for (const s of done) { g.solved[s] = seat; g.P[seat].pts++; }
     if (done.length) g.msg = done.length > 1 ? `${name} solved ${done.length} words at once!` : `${name} solved a word!`;
+    if (g.coop) { // co-op: one shared pool of turns; clear the board before it runs out
+      g.left--;
+      if (IDS.every(s => g.solved[s] !== undefined)) { g.team = true; return this.finish(); }
+      if (g.left <= 0) { g.team = false; return this.finish(); }
+      g.turn ^= 1; this.startTurn(); this.save(); return this.broadcast();
+    }
     if (IDS.every(s => g.solved[s] !== undefined)) { if (g.winner == null) g.winner = seat; return this.finish(); }
     if (g.winner == null && g.P[seat].pts >= WIN) { g.winner = seat; g.turn ^= 1; st.phase = "won"; g.deadline = 0; this.save(); return this.broadcast(); }
     g.turn ^= 1; this.startTurn(); this.save(); this.broadcast();
@@ -163,8 +173,9 @@ export class Room {
   finish() { const st = this.st; st.phase = "over"; st.game.deadline = 0; this.save(); this.broadcast(); }
   timeout() {
     const st = this.st, g = st.game, name = st.seats[g.turn].name;
-    if (st.settings.timer === "bank") { g.P[g.turn].bank = 0; g.winner = g.turn ^ 1; g.flag = true; g.msg = `${name} ran out of time`; return this.finish(); }
-    g.msg = `${name} ran out of time`; g.mv++; g.fresh = []; g.turn ^= 1; this.startTurn(); this.save(); this.broadcast();
+    if (st.settings.timer === "bank") { g.P[g.turn].bank = 0; g.flag = true; g.msg = `${name} ran out of time`; if (g.coop) g.team = false; else g.winner = g.turn ^ 1; return this.finish(); }
+    g.msg = `${name} ran out of time`;
+    if (g.coop && --g.left <= 0) { g.team = false; return this.finish(); } g.mv++; g.fresh = []; g.turn ^= 1; this.startTurn(); this.save(); this.broadcast();
   }
 
   // ---------- clocks (one alarm drives everything) ----------
@@ -206,12 +217,13 @@ export class Room {
       left: live ? Math.max(0, Math.ceil((g.deadline - now) / 1000)) : null,
       turn: rel(g.turn), known, ks, kl, solved, winner: rel(g.winner), ready: [g.ready[me], g.ready[them]],
       count: st.phase === "ready" && g.goAt ? Math.max(1, Math.ceil((g.goAt - now) / 1000)) : 0,
-      settings: { spell: s.spell, timer: s.timer, diff: s.diff },
+      settings: { spell: s.spell, timer: s.timer, diff: s.diff, mode: s.mode },
+      coop: !!g.coop, turns: g.left, team: g.team,
       proposal: st.proposal ? { mine: st.proposal.from === seat, s: st.proposal.s } : null,
       answer: st.answer ? { mine: st.answer.by === seat, ok: st.answer.ok, s: st.answer.s } : null,
       msg: g.msg, mv: g.mv, fresh: g.fresh, ans: over ? g.ans : null, away: !on[them],
       P: [{ name: st.seats[me].name, pts: g.P[me].pts, h: g.P[me].h, bank: bankOf(me) },
-          { name: st.seats[them] ? st.seats[them].name : "?", pts: g.P[them].pts, h: over ? g.P[them].h : null, bank: bankOf(them) }],
+          { name: st.seats[them] ? st.seats[them].name : "?", pts: g.P[them].pts, h: over || (g.coop && s.diff === "normal") ? g.P[them].h : null, bank: bankOf(them) }],
     };
   }
   tx(sock, m) { try { sock.send(JSON.stringify(m)); } catch (e) {} }

@@ -114,3 +114,27 @@ const F9 = connect("f4", { mode: "join", token: "b", name: "Finn" });
   const n = H9.last("view").P[0].h.A1[0].n; assert.equal(typeof n, "number", "guess order recorded");
 }
 console.log("crossing tests passed");
+
+// --- co-op: shared turn pool, team win, team loss, partner's guesses visible on normal ---
+room = new Room(null, io); saved = null; socks.length = 0;
+const Hc = connect("hc", { mode: "create", code: "CO0P", token: "a", name: "Zoe", s: "uk-0-n-0-c" });
+const Fc = connect("fc", { mode: "join", token: "b", name: "Finn" });
+{
+  let v = Hc.last("view"); assert.equal(v.coop, true); assert.equal(v.turns, 16);
+  const a = saved.game.ans, order = ["A1", "A2", "A3", "D1", "D2"];
+  say(Hc, { t: "guess", slot: "A1", w: "crane" });
+  assert.equal(Fc.last("view").P[1].h.A1.length, 1, "partner sees my guess on normal");
+  assert.equal(Fc.last("view").turns, 15);
+  let who = 1;
+  for (const s of order) { if (saved.game.solved[s] !== undefined) continue; say(who ? Fc : Hc, { t: "guess", slot: s, w: a[s] }); who ^= 1; }
+  v = Hc.last("view"); assert.equal(saved.phase, "over"); assert.equal(v.team, true, "team cleared the board"); assert.equal(v.winner, null);
+  // out of turns
+  room = new Room(null, io); saved = null; socks.length = 0;
+  const H2c = connect("h2c", { mode: "create", code: "CO1P", token: "a", name: "Zoe", s: "uk-0-i-0-c" });
+  const F2c = connect("f2c", { mode: "join", token: "b", name: "Finn" });
+  assert.equal(H2c.last("view").turns, 10);
+  assert.equal(F2c.last("view").P[1].h, null, "no sharing on insane");
+  for (let i = 0; i < 10; i++) say(i % 2 ? F2c : H2c, { t: "guess", slot: "A1", w: "crane" === saved.game.ans.A1 ? "stare" : "crane" });
+  assert.equal(saved.phase, "over"); assert.equal(H2c.last("view").team, false, "out of turns");
+}
+console.log("co-op tests passed");
