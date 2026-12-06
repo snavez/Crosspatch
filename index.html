@@ -59,14 +59,14 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 <button class="ghost" id="giveBtn" hidden>Reveal</button>
 <button class="ghost" id="newBtn">New</button>
 <button class="ghost icon" id="helpBtn" title="Tutorial" aria-label="Tutorial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1.3c0 2-3 2.5-3 4.3"/><circle cx="12" cy="17.8" r=".6" fill="currentColor"/></svg></button>
-<button class="ghost icon" id="gearBtn" title="Game and personal settings" aria-label="Game and personal settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.8l1.6 2.3 2.7-.6.6 2.7 2.4 1.4-1 2.5 1 2.5-2.4 1.4-.6 2.7-2.7-.6L12 21.2l-1.6-2.3-2.7.6-.6-2.7L4.7 15.4l1-2.5-1-2.5L7.1 9l.6-2.7 2.7.6z"/><circle cx="12" cy="12" r="3.2"/></svg></button></span></header>
+<button class="ghost icon" id="gearBtn" title="Game and personal settings" aria-label="Game and personal settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M9.84 4.92 L10.09 2.18 L13.91 2.18 L14.16 4.92 L15.47 5.47 L17.59 3.71 L20.29 6.41 L18.53 8.53 L19.08 9.84 L21.82 10.09 L21.82 13.91 L19.08 14.16 L18.53 15.47 L20.29 17.59 L17.59 20.29 L15.47 18.53 L14.16 19.08 L13.91 21.82 L10.09 21.82 L9.84 19.08 L8.53 18.53 L6.41 20.29 L3.71 17.59 L5.47 15.47 L4.92 14.16 L2.18 13.91 L2.18 10.09 L4.92 9.84 L5.47 8.53 L3.71 6.41 L6.41 3.71 L8.53 5.47Z"/><circle cx="12" cy="12" r="2.9"/></svg></button></span></header>
 <div class="score" id="score"></div>
 <div class="turnbar idle" id="turnbar">Pick an opponent to start</div>
 <div class="msg" id="msg"></div>
 
 <style>
 .stage{flex:1 1 0;min-height:110px;display:grid;place-items:center}
-.board{--cs:40px;display:grid;grid-template-columns:28px repeat(5,var(--cs));grid-template-rows:22px repeat(5,var(--cs));gap:4px;margin-left:-16px;padding:6px;border-radius:10px;transition:box-shadow .25s}
+.board{--cs:40px;display:grid;grid-template-columns:repeat(5,var(--cs));grid-template-rows:repeat(5,var(--cs));gap:4px;padding:6px;border-radius:10px;transition:box-shadow .25s}
 .board.mine{box-shadow:0 0 0 3px var(--me)}.board.opp{box-shadow:0 0 0 3px var(--opp)}
 .lab{display:grid;place-items:center;font-weight:800;font-size:13px;border-radius:6px;border:none;background:none;min-height:22px;padding:0}
 .lab.sel{background:var(--ink);color:var(--bg)}
@@ -115,7 +115,7 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 </style>
 <div class="kb" id="kb"></div>
 <div class="finpanel" id="end"><h3 id="endT"></h3><p id="endR"></p><div class="status" id="propStatus" hidden></div>
-<div class="dbtns"><button class="go me" id="keepBtn" hidden>Keep playing</button><button class="go" id="logBtn" hidden>Show guesses</button><button class="go" id="againBtn">Play again</button><button class="go alt" id="chgBtn" hidden>Change settings</button></div></div>
+<div class="dbtns"><button class="go" id="keepBtn" hidden>Keep playing</button><button class="go" id="againBtn">Play again</button><button class="go" id="logBtn" hidden>Show guesses</button><button class="go" id="chgBtn" hidden>Change settings</button></div></div>
 <style>
 .finpanel{display:none;flex:none;width:100%;max-width:420px;margin:6px auto 0;text-align:center}
 .finpanel.show{display:block}
@@ -124,7 +124,10 @@ body:has(.finpanel.show) .priv,body:has(.finpanel.show) .kb{display:none}
 .finpanel p{margin:4px 0 0;font-size:14px;color:var(--mute);line-height:1.4}
 .dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .dbtns .go{margin:0;min-height:48px;font-size:16px}
-.dbtns .go:only-child,.dbtns .go.wide{grid-column:1/-1}
+.finpanel.over .dbtns #againBtn{grid-column:1/-1;justify-self:center;width:calc(50% - 4px)}
+.finpanel.over .dbtns:has(#chgBtn[hidden]) #logBtn{grid-column:1/-1;justify-self:center;width:calc(50% - 4px)}
+body:has(.finpanel.over.show) header{border-bottom-color:transparent}
+body:has(.finpanel.over.show) .turnbar,body:has(.finpanel.over.show) .msg,.finpanel.over p{display:none}
 .c.rv{background:var(--cell);color:var(--mute);border:2px dashed var(--mute)}
 .pl.champ{opacity:1;border-color:var(--c);animation:champ 1.2s ease-in-out infinite alternate}
 @keyframes champ{from{box-shadow:0 0 0 0 var(--c)}to{box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 35%,transparent)}}
@@ -170,7 +173,7 @@ body:has(.finpanel.show) .priv,body:has(.finpanel.show) .kb{display:none}
 .resume .go{margin-top:6px;min-height:44px;font-size:16px}
 </style>
 <div class="ov show" id="setup"><div class="card">
-<h3>Pick a fight</h3>
+<h3>Crosspatch</h3>
 <div id="resumeBox"></div>
 <p>Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.</p>
 <label for="n1">Your name</label><input id="n1" placeholder="Your name" maxlength="12" autocomplete="nickname">
@@ -243,7 +246,7 @@ body:has(.finpanel.show) .priv,body:has(.finpanel.show) .kb{display:none}
 .tut #tT{min-height:1.1em}
 .tstep{font-size:13px;font-weight:800;color:var(--mute);margin-bottom:4px}
 .demo{background:var(--bg);border-radius:12px;padding:12px;margin:10px 0;display:grid;justify-items:center;gap:8px;min-height:170px;align-content:center}
-.dboard{display:grid;grid-template-columns:24px repeat(5,30px);grid-template-rows:20px repeat(5,30px);gap:3px;margin-left:-14px}
+.dboard{display:grid;grid-template-columns:repeat(5,30px);grid-template-rows:repeat(5,30px);gap:3px}
 .dboard .c{--cs:30px;font-size:15px}
 .dboard .lab{font-size:12px;min-height:20px}
 .drow{display:grid;grid-template-columns:repeat(5,40px);gap:4px}
@@ -297,6 +300,9 @@ function makeGrid(){
   for(let n=0;n<500000;n++){
     const d1=pick(WORDS),d2=pick(WORDS),rows=[0,2,4].map(p=>IDX[d1[p]+d2[p]]);
     if(d1===d2||!rows.every(x=>x))continue;
+    // an across word whose 2nd/4th letters are rare would be forced whenever that pair comes up: skip such grids
+    // often enough that every word turns up about as often as the rest
+    if(Math.random()>rows.reduce((p,r)=>p*Math.min(1,r.length/8),1))continue;
     const g={A1:pick(rows[0]),A2:pick(rows[1]),A3:pick(rows[2]),D1:d1,D2:d2};
     if(new Set(Object.values(g)).size===5)return g;
   }
@@ -317,7 +323,7 @@ if(!S.diff)S.diff=S.memory?"challenging":"normal";
 let spell="uk",timer=0,bank=false,memory=false,fade=false,starter=1;
 function applyGame(){spell=S.spell;bank=S.timer==="bank";timer=bank?1:+S.timer;memory=S.diff!=="normal";fade=S.diff==="insane";starter=+S.starter}
 const TIMES={"0":"Off","60":"60 s a turn","20":"20 s a turn",bank:"Chess blitz style (3 minutes each for the whole game)"};
-const DIFFS={normal:"Normal",challenging:"Challenging (each result shows for 6 seconds, then it's gone)",insane:"Insane (challenging, and teals vanish from the board 45 seconds after they're found, unless their word is solved)"};
+const DIFFS={normal:"Normal",challenging:"Challenging (each result shows for 6 seconds, then it's gone)",insane:"Insane (challenging, and teals vanish from the board 30 seconds after they're found, unless their word is solved)"};
 function describe(s){return [`Spelling: ${s.spell==="us"?"US":"UK"}`,`Timed game: ${TIMES[s.timer]||TIMES["0"]}`,`Difficulty: ${DIFFS[s.diff]||DIFFS.normal}`]}
 function themeApply(){const r=document.documentElement;if(ME.theme==="auto")r.removeAttribute("data-theme");else r.dataset.theme=ME.theme}
 themeApply();
@@ -398,7 +404,7 @@ function timeout(){
 // G.arr[i] is a typed letter, "·" (a green square already passed over), or null
 function clr(){if(G)G.arr=[null,null,null,null,null]}
 // the teals everyone can currently see: in insane mode a teal fades out LIFE ms after it was found, unless its word is solved
-const LIFE=45e3,SHOW=6e3;
+const LIFE=30e3,SHOW=6e3;
 function seen(){
   if(!G)return {};
   const o={},now=Date.now();G.kexp=G.kexp||{};
@@ -460,10 +466,9 @@ function render(){
   tb.innerHTML=`<span>${label}</span>${timer&&!cur().bot&&G.phase==="play"?'<span class="clock" id="clk"></span>':""}`;
   $("board").classList.toggle("mine",tone==="mine");$("board").classList.toggle("opp",tone==="opp");
   // board
-  const sc=SLOTS[G.sel],V=seen();let h=`<div></div>`;
-  for(let c=0;c<5;c++){const s=c===1?"D1":c===3?"D2":null;h+=s?lab(s):"<div></div>"}
+  const sc=SLOTS[G.sel],V=seen();let h="";
   for(let r=0;r<5;r++){
-    const s=["A1",null,"A2",null,"A3"][r];h+=s?lab(s):"<div></div>";
+    
     for(let c=0;c<5;c++){
       if(!(r%2===0||c===1||c===3)){h+=`<div class="c v"></div>`;continue}
       const k=r+","+c,vv=V[k],ans=G.phase==="over"&&G.ans&&!vv?ansAt(r,c):"",ch=vv?vv.ch:ans,hi=sc.some(([a,b])=>a===r&&b===c),solved=slotsAt(r,c).some(x=>G.solved[x]!==undefined);
@@ -472,7 +477,7 @@ function render(){
   }
   $("board").innerHTML=h;G.sent=G.fresh;G.fresh=[];
   // private history
-  $("mineTitle").textContent=`${v.name}'s guesses · ${G.sel}`;
+  $("mineTitle").textContent=`${v.name}'s guesses`;
   const all=v.h[G.sel]||[],shown=Date.now()-(G.showAt||0),hist=memory?(G.showLast===G.sel&&shown<SHOW?all.slice(-1):[]):all;
   $("cnt").textContent=all.length?all.length+" guess"+(all.length>1?"es":""):"";
   $("hist").innerHTML=hist.length?hist.map(x=>`<div class="row${memory&&shown>SHOW-1500?" going":""}">${[...x.w].map((ch,i)=>`<div class="t ${x.fb[i]}">${esc(ch)}</div>`).join("")}</div>`).join(""):`<div class="empty">${memory&&all.length?"Memory mode: it's all in your head now.":`No guesses at ${G.sel} yet.`}</div>`;
@@ -577,7 +582,7 @@ function showLog(){
     const all=[];G.P.forEach((p,i)=>(p.h[sl]||[]).forEach((x,j)=>all.push({...x,i,j})));
     all.sort((a,b)=>(a.n||0)-(b.n||0)||a.j-b.j||a.i-b.i);
     const w=G.ans&&typeof G.ans[sl]==="string"?G.ans[sl].toUpperCase():"",by=G.solved[sl];
-    return `<div class="lw"><h4><b>${sl} · ${esc(w)}</b><span>${by===undefined?"unsolved":"solved by "+esc(G.P[by].name)}</span></h4>${all.length?all.map(x=>`<div class="lrow" style="--c:${G.P[x.i].c}"><i class="who" style="--c:${G.P[x.i].c}">${tg[x.i]}</i><div class="row">${[...x.w].map((ch,k)=>`<div class="t ${x.fb[k]}">${esc(ch)}</div>`).join("")}</div></div>`).join(""):`<div class="lnone">No guesses.</div>`}</div>`}).join("");
+    return `<div class="lw"><h4><b>${esc(w)||(sl[0]==="A"?"Across":"Down")}</b><span>${by===undefined?"unsolved":"solved by "+esc(G.P[by].name)}</span></h4>${all.length?all.map(x=>`<div class="lrow" style="--c:${G.P[x.i].c}"><i class="who" style="--c:${G.P[x.i].c}">${tg[x.i]}</i><div class="row">${[...x.w].map((ch,k)=>`<div class="t ${x.fb[k]}">${esc(ch)}</div>`).join("")}</div></div>`).join(""):`<div class="lnone">No guesses.</div>`}</div>`}).join("");
   $("log").classList.add("show");
 }
 function ansAt(r,c){for(const sl of slotsAt(r,c)){const i=SLOTS[sl].findIndex(([a,b])=>a===r&&b===c),w=G.ans&&G.ans[sl];if(typeof w==="string"&&w[i])return w[i]}return ""}
@@ -613,7 +618,7 @@ function winCard(){
   $("endT").textContent=title();
   $("endR").textContent=`${left} word${left>1?"s":""} still hidden. Keep playing to add them to the tally (the win is locked in), or show them now.`;
   $("againBtn").textContent="Show all words";$("keepBtn").hidden=false;$("logBtn").hidden=true;$("chgBtn").hidden=true;
-  $("end").classList.add("show");fireworks(false);
+  $("end").classList.remove("over");$("end").classList.add("show");fireworks(false);
 }
 function endGame(){
   G.phase="over";if(NET!=="srv")stopClock();
@@ -622,7 +627,7 @@ function endGame(){
   $("endT").textContent=title();
   $("endR").textContent=un?`Dashed squares are the letters nobody found.`:`Every word cracked.`;
   $("logBtn").hidden=false;$("chgBtn").hidden=NET!=="srv";
-  $("end").classList.add("show");render();showProposal();fireworks(true);
+  $("end").classList.add("over","show");render();showProposal();fireworks(true);
 }
 // ---- changing settings between online games ----
 let proposing=null;
@@ -635,7 +640,7 @@ function showProposal(){
   else $("prop").classList.remove("show");
   let t="";
   if(p&&p.mine)t=`Waiting for ${opp} to accept your new settings…`;
-  else if(a&&!a.mine)t=a.ok?`${opp} accepted your new settings. They'll apply to the rematch.`:`${opp} would rather keep the old settings.`;
+  else if(a&&!a.mine)t=a.ok?`${opp} accepted your settings. It's on.`:`${opp} would rather keep the old settings.`;
   else if(a&&a.mine)t=a.ok?"New settings accepted for the rematch.":"You kept the old settings.";
   st.hidden=!t;st.textContent=t;st.className="status"+(a&&!a.ok&&!a.mine?" no":"");
 }
@@ -803,12 +808,12 @@ const seg=(id,fn)=>$(id).addEventListener("click",e=>{const b=e.target.closest("
 function syncSettings(){
   segSet("spellSeg",S.spell);segSet("timeSeg",S.timer);segSet("diffSeg",S.diff);segSet("startSeg",S.starter);
   segSet("lockSeg",ME.lock?1:0);segSet("themeSeg",ME.theme);segSet("buzzSeg",ME.buzz?1:0);
-  $("timeNote").textContent={"0":"Take as long as you like over each guess.","60":"60 seconds for each guess. Run out and you lose that turn.","20":"20 seconds for each guess: no time to think, just type. Run out and you lose that turn.",bank:"Chess clock: 3 minutes each for the whole game, running only on your own turn. Hit zero and you lose, even if you're ahead."}[S.timer]||"";
-  $("diffNote").textContent={normal:"Your earlier guesses at each word stay listed above the keyboard.",challenging:"Each result shows for 6 seconds, then it's gone, keyboard colours too. Only the board's teals stay.",insane:"Challenging, plus each teal fades off the board 45 seconds after it's found, unless its word gets solved. Once it has gone, finding it again brings it back."}[S.diff];
+  $("timeNote").textContent={"0":"Take as long as you like over each guess.","60":"60 seconds for each guess. Run out and you lose that turn.","20":"20 seconds for each guess. Run out and you lose that turn.",bank:"Chess clock: 3 minutes each for the whole game, running only on your own turn. Hit zero and you lose, even if you're ahead."}[S.timer]||"";
+  $("diffNote").textContent={normal:"Your earlier guesses at each word stay listed above the keyboard.",challenging:"Each result shows for 6 seconds, then it's gone, keyboard colours too. Only the board's teals stay.",insane:"Challenging, plus each teal fades off the board 30 seconds after it's found, unless its word gets solved. Once it has gone, finding it again brings it back."}[S.diff];
   const guest=NET==="srv"&&!proposing,live=G&&G.phase!=="over";
   ["spellSeg","timeSeg","diffSeg"].forEach(id=>$(id).classList.toggle("off",guest));
   $("startSeg").classList.toggle("off",NET==="srv");
-  $("gameNote").textContent=proposing?`Pick the settings you'd like, then tap Done to send them to ${G?G.P[1].name:"your opponent"} for approval. (Who starts swaps each rematch.)`:guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
+  $("gameNote").textContent=proposing?`Choose your settings, and tap "Done" to send them to your opponent for approval.`:guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
   $("sumTxt").textContent=[S.spell==="us"?"US":"UK",S.timer==="0"?"No timer":S.timer==="bank"?"Blitz":S.timer+" s turns",{normal:"Normal",challenging:"Challenging",insane:"Insane"}[S.diff],S.starter==0?"You start":"They start"].join(" · ");
 }
 const saveS=()=>{if(!proposing)store.set("xwdl-game",S)};
@@ -885,7 +890,7 @@ function showInvite(c,from,g){
 
 // ================= tutorial =================
 const TUT=[
- {t:"The grid",p:"Five hidden words cross each other: three across (A1–A3) and two down (D1, D2). Tap a label or a square to pick which word you're guessing. Try it.",d:demoGrid},
+ {t:"The grid",p:"Five hidden words cross each other: three across and two down. Tap a square to pick which word you're guessing. Try it.",d:demoGrid},
  {t:"Make a guess",p:"Type any real 5-letter word for the word you picked. Teal (bold edge) is the right letter in the right spot, orange (dashed edge) is in the word somewhere else, dark (faint edge) isn't in it.",d:demoGuess},
  {t:"Your secrets stay secret",p:"Only teals go on the shared board. Your oranges, darks and even the word you guessed stay private. But your teals help your opponent too, so choose wisely.",d:demoPrivate},
  {t:"Taking turns",p:"Blue means it's your turn; red means it's theirs. Step through a couple of turns with the button below, at your own pace.",d:demoTurns},
@@ -905,9 +910,8 @@ $("tNext").onclick=()=>{if(tI<TUT.length-1){tI++;tutShow()}else{clearInterval(tT
 $("tBack").onclick=()=>{if(tI>0){tI--;tutShow()}};
 $("helpBtn").onclick=()=>{const from=[...document.querySelectorAll(".ov.show")].map(o=>o.id).filter(id=>id!=="tut");if($("tut").classList.contains("show"))return;openTut(()=>{from.length?from.forEach(id=>$(id).classList.add("show")):(G?null:showSetup())})};
 function miniBoard(sel,known){
-  known=known||{};let h=`<div></div>`;
-  for(let c=0;c<5;c++)h+=c===1?mlab("D1",sel):c===3?mlab("D2",sel):"<div></div>";
-  for(let r=0;r<5;r++){h+=["A1",null,"A2",null,"A3"][r]?mlab(["A1",null,"A2",null,"A3"][r],sel):"<div></div>";
+  known=known||{};let h="";
+  for(let r=0;r<5;r++){
     for(let c=0;c<5;c++){if(!(r%2===0||c===1||c===3)){h+=`<div class="c v"></div>`;continue}
       const k=r+","+c,hi=sel&&SLOTS[sel].some(([a,b])=>a===r&&b===c);
       h+=`<button class="c o ${known[k]?"gr":""} ${hi&&!known[k]?"hi":""}" data-r="${r}" data-c="${c}">${known[k]||""}</button>`}}
@@ -915,7 +919,7 @@ function miniBoard(sel,known){
 }
 function mlab(s,sel){return `<button class="lab ${s===sel?"sel":""}" data-s="${s}">${s}</button>`}
 function demoGrid(el){
-  let sel="A1";const draw=()=>{el.innerHTML=miniBoard(sel)+`<div class="cap">Selected: <b>${sel}</b>. Tap a square where two words cross to switch between them.</div>`};
+  let sel="A1";const draw=()=>{el.innerHTML=miniBoard(sel)+`<div class="cap">Tap a square where two words cross, then tap it again to switch between them.</div>`};
   draw();el.onclick=e=>{const l=e.target.closest("[data-s]");if(l){sel=l.dataset.s;return draw()}
     const c=e.target.closest("[data-r]");if(!c)return;const ss=slotsAt(+c.dataset.r,+c.dataset.c);sel=ss.length>1&&ss[0]===sel?ss[1]:ss.includes(sel)?sel:ss[0];draw()};
 }
@@ -950,8 +954,8 @@ function demoWin(el){el.onclick=null;
   const pips=n=>`<span class="pips">${[0,1,2].map(i=>`<i class="${n>i?"on":""}"></i>`).join("")}</span>`;
   const K={};[["0","slyly"],["2","privy"],["4","adorn"]].forEach(([r,w])=>[...w].forEach((c,i)=>K[r+","+i]=c));K["1,1"]="u";K["3,1"]="i";
   el.innerHTML=`<div class="score dbar" style="margin:0"><div class="pl on" style="--c:var(--me)"><span><span class="nm">OctorDoctopus</span>${pips(3)}</span><b>3</b></div><div class="goal">First to<b>3</b></div><div class="pl" style="--c:var(--opp)"><span><span class="nm">Mr_Kerosene</span>${pips(1)}</span><b>1</b></div></div>
-  ${miniBoard(null,K)}<div class="cap">Three words first: the octopus wins, even with D2 (L?V?R) still hidden.</div>`}
-function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>Pick a fight</b><span class="hb"><span class="ghost">New</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
+  ${miniBoard(null,K)}<div class="cap">Three words first: the octopus wins, even with a word (L?V?R) still hidden.</div>`}
+function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>Crosspatch</b><span class="hb"><span class="ghost">New</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
   <div class="cap">↑ The cog sits top right on every screen</div>
   <ul class="terms dbar" style="margin:0"><li>Game: timed turns, blitz, difficulty (normal, challenging, insane), spelling, who starts</li><li>Personal: lock in teals, light or dark, buzz on your turn</li></ul>`}
 
@@ -989,7 +993,7 @@ $("board").addEventListener("click",e=>{
 // size everything to the real visible screen (older phones get 100vh wrong)
 function vh(){const r=document.documentElement.style;r.setProperty("--vh",window.innerHeight+"px");r.setProperty("--hdr",Math.ceil(document.querySelector("header").getBoundingClientRect().bottom)+"px")}
 vh();addEventListener("resize",vh);if(window.visualViewport)visualViewport.addEventListener("resize",vh);
-const fit=()=>{const st=$("stage"),w=st.clientWidth,h=st.clientHeight;const cs=Math.max(16,Math.floor(Math.min((w-28-20-12)/5,(h-22-20-12)/5,62)));$("board").style.setProperty("--cs",cs+"px")};
+const fit=()=>{const st=$("stage"),w=st.clientWidth,h=st.clientHeight;const cs=Math.max(16,Math.floor(Math.min((w-20-12)/5,(h-20-12)/5,64)));$("board").style.setProperty("--cs",cs+"px")};
 const fitRO=new ResizeObserver(fit);fitRO.observe($("stage"));
 
 // ---------- start-up ----------
