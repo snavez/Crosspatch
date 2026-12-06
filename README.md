@@ -6,10 +6,14 @@ A head-to-head word duel on a crossword grid. Two players race to crack five hid
 
 ## How it works
 
-- Five hidden 5-letter words: three across (A1–A3) and two down (D1, D2). Each down word crosses all three across words.
+- Five hidden 5-letter words: three across and two down. Each down word crosses all three across words.
 - Players take turns guessing any word. You get full feedback on your own guess: teal (bold edge) for the right letter in the right spot, orange (dashed edge) for a letter elsewhere in the word, dark (faint edge) for a letter not in it.
 - **Only teals are shared.** They land on the common board for both players. Your oranges, darks, and even the word you guessed stay private, so a good guess can help your opponent too.
 - Solve a word to score it. **First to three wins.** After that you can keep going to crack the rest for the final tally, or reveal the answers.
+
+## Co-op mode
+
+Instead of racing, the two of you work together to clear the whole board from one shared pool of turns: 16 on Normal (where you also see each other's guesses), 12 on Challenging and 10 on Insane (where you only see each other's teals). The pool is always even, so each player gets the same number of turns. Clearing it in 5 would be a perfect game.
 
 ## Ways to play
 
@@ -19,7 +23,7 @@ A head-to-head word duel on a crossword grid. Two players race to crack five hid
 
 ## Settings
 
-- **Game** (chosen by whoever creates the game): spelling (UK/NZ or US), timer (off, 60 s or 20 s a turn, or a 3-minute blitz chess clock), difficulty (Normal; Challenging, where each result shows for 6 seconds; Insane, where unsolved teals also vanish 45 seconds after they are found), and who starts.
+- **Game** (chosen by whoever creates the game): spelling (UK/NZ or US), timer (off, 60 s or 20 s a turn, or a 3-minute blitz chess clock), difficulty (Normal; Challenging, where each result shows for 6 seconds; Insane, where unsolved teals also vanish 30 seconds after they are found), and who starts.
 - **Personal:** lock in teal letters, light or dark theme, buzz on your turn (Android).
 
 ## How it's built

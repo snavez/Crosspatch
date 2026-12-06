@@ -26,7 +26,7 @@ button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
 </style></head><body><div class="app" id="app">
 
 <style>
-header{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:3px solid var(--line);padding-bottom:4px;flex:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:4px;flex:none}
 h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02em}
 .hb{display:flex;gap:6px;align-items:center}
 .ghost{background:none;border:2px solid var(--line);border-radius:8px;padding:2px 10px;font-weight:700;font-size:13px;min-height:34px}
@@ -39,6 +39,8 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 .pl{border:2px solid var(--line);border-radius:10px;padding:1px 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center;font-weight:700;opacity:.5;transition:opacity .2s}
 .pl.on{opacity:1;border-color:var(--c);box-shadow:inset 0 -4px 0 var(--c)}
 .pl b{font-size:21px;font-weight:900}
+.goal.low b{color:var(--opp)}
+#hist .row.tag{position:relative;padding-left:10px}#hist .row.tag::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:5px;border-radius:3px;background:var(--c)}
 .pl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
 .dbar .pl{font-size:13px;padding:1px 8px}
 .pl .clock{font-size:13px;color:var(--mute)}
@@ -85,7 +87,8 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 
 <style>
 .priv{margin:2px auto 0;width:100%;max-width:380px;flex:none}
-.priv h2{font-size:13px;margin:0 0 2px;font-weight:800;display:flex;justify-content:space-between;color:var(--mute)}
+.priv h2{display:none}
+.msg:not(.bad):not(:has(button)){visibility:hidden}
 .row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:4px}
 .t{height:30px;display:grid;place-items:center;font-weight:800;text-transform:uppercase;border-radius:4px;font-size:15px;color:#fff}
 #hist .row.going{opacity:.25;transition:opacity 1.4s}#hist{max-height:51px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -175,9 +178,9 @@ body:has(.finpanel.over.show) .turnbar,body:has(.finpanel.over.show) .msg,.finpa
 <div class="ov show" id="setup"><div class="card">
 <h3>Crosspatch</h3>
 <div id="resumeBox"></div>
-<p>Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.</p>
+<p id="introP"></p>
 <label for="n1">Your name</label><input id="n1" placeholder="Your name" maxlength="12" autocomplete="nickname">
-<label>Opponent</label><div class="seg" id="modeSeg"><button data-v="online">Online</button><button data-v="easy">Easy bot</button><button data-v="hard">Hard bot</button><button data-v="pass">Pass &amp; play</button></div>
+<label id="oppLab">Opponent</label><div class="seg" id="modeSeg"><button data-v="online">Online</button><button data-v="easy">Easy bot</button><button data-v="hard">Hard bot</button><button data-v="pass">Pass &amp; play</button></div>
 <div id="n2wrap" hidden><label for="n2">Player 2</label><input id="n2" value="Player 2" maxlength="12"></div>
 <div id="netWrap" hidden><label>Online</label><div class="seg" id="netSeg"><button data-v="host" class="on">Invite someone</button><button data-v="join">I have a code</button></div>
 <div id="codeWrap" hidden><label for="code">Game code</label><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="e.g. K7QM" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"></div></div>
@@ -201,6 +204,8 @@ body:has(.finpanel.over.show) .turnbar,body:has(.finpanel.over.show) .msg,.finpa
 <h3>Settings</h3>
 <h4 style="border:0;margin:4px 0 0;padding:0">Game</h4>
 <p class="note" id="gameNote">The host's settings are shown to their opponent in the invitation.</p>
+<label>Mode</label><div class="seg" id="modeSet"><button data-v="battle">Battle</button><button data-v="coop">Co-op</button></div>
+<p class="note" id="modeNote"></p>
 <label>Spelling</label><div class="seg" id="spellSeg"><button data-v="uk">UK / NZ</button><button data-v="us">US</button></div>
 <label>Timer</label><div class="seg" id="timeSeg"><button data-v="0">Relaxed</button><button data-v="60">60 s</button><button data-v="20">20 s</button><button data-v="bank">Blitz</button></div>
 <p class="note" id="timeNote"></p>
@@ -316,15 +321,17 @@ function score(ans,g){
 const slotsAt=(r,c)=>IDS.filter(s=>SLOTS[s].some(([a,b])=>a===r&&b===c));
 
 // ---------- settings ----------
-const S=Object.assign({spell:"uk",timer:"0",memory:false,starter:1},store.get("xwdl-game",{}));      // game settings (host decides)
+const S=Object.assign({spell:"uk",timer:"0",memory:false,starter:1,mode:"battle"},store.get("xwdl-game",{}));      // game settings (host decides)
 const ME=Object.assign({lock:true,theme:"auto",buzz:true},store.get("xwdl-me",{}));                  // personal settings
 let mode=store.get("xwdl-mode","online"),net="host";
 if(!S.diff)S.diff=S.memory?"challenging":"normal";
-let spell="uk",timer=0,bank=false,memory=false,fade=false,starter=1;
-function applyGame(){spell=S.spell;bank=S.timer==="bank";timer=bank?1:+S.timer;memory=S.diff!=="normal";fade=S.diff==="insane";starter=+S.starter}
+let spell="uk",timer=0,bank=false,memory=false,fade=false,starter=1,coop=false;
+// co-op: the team shares this many turns (even, so each player gets the same number)
+const COOP_TURNS={normal:16,challenging:12,insane:10};
+function applyGame(){spell=S.spell;bank=S.timer==="bank";timer=bank?1:+S.timer;memory=S.diff!=="normal";fade=S.diff==="insane";starter=+S.starter;coop=S.mode==="coop"}
 const TIMES={"0":"Off","60":"60 s a turn","20":"20 s a turn",bank:"Chess blitz style (3 minutes each for the whole game)"};
 const DIFFS={normal:"Normal",challenging:"Challenging (each result shows for 6 seconds, then it's gone)",insane:"Insane (challenging, and teals vanish from the board 30 seconds after they're found, unless their word is solved)"};
-function describe(s){return [`Spelling: ${s.spell==="us"?"US":"UK"}`,`Timed game: ${TIMES[s.timer]||TIMES["0"]}`,`Difficulty: ${DIFFS[s.diff]||DIFFS.normal}`]}
+function describe(s){return [s.mode==="coop"?`Mode: Co-op (${COOP_TURNS[s.diff]||16} turns between you)`:"Mode: Battle",`Spelling: ${s.spell==="us"?"US":"UK"}`,`Timed game: ${TIMES[s.timer]||TIMES["0"]}`,`Difficulty: ${DIFFS[s.diff]||DIFFS.normal}`]}
 function themeApply(){const r=document.documentElement;if(ME.theme==="auto")r.removeAttribute("data-theme");else r.dataset.theme=ME.theme}
 themeApply();
 
@@ -340,7 +347,7 @@ function start(){$("end").classList.remove("show");fwRun++;
   setDialect(spell);stopClock();
   const bot=mode==="easy"||mode==="hard";
   const n1=$("n1").value.trim()||"Player 1",n2=bot?"Computer":($("n2").value.trim()||"Player 2");
-  G={ans:makeGrid(),known:{},solved:{},turn:starter,sel:"A1",arr:[null,null,null,null,null],fresh:[],phase:timer?"ready":"play",ready:[false,!!bot&&!NET],gid:Date.now()%1e9+(++gid),
+  G={ans:makeGrid(),known:{},solved:{},turn:starter,sel:"A1",arr:[null,null,null,null,null],fresh:[],phase:timer?"ready":"play",ready:[false,!!bot&&!NET],coop,turns:COOP_TURNS[S.diff]||16,team:null,gid:Date.now()%1e9+(++gid),
      P:[{name:n1,c:"var(--me)",pts:0,bank:BANK,h:EMPTY()},{name:n2,bot,c:"var(--opp)",pts:0,bank:BANK,h:EMPTY()}]};
   closeAll();busy=false;thinking=false;lastTurnKey="";
   $("giveBtn").hidden=true;$("keepBtn").hidden=true;$("againBtn").textContent="Play again";
@@ -393,8 +400,9 @@ function maybeClock(){
 const shown=id=>$(id).classList.contains("show");
 function timeout(){
   stopClock();const p=cur();
-  if(bank){G.winner=G.turn^1;G.flag=true;setMsg(`<strong>${esc(p.name)}</strong> ran out of time`);render();return endGame()}
+  if(bank){if(G.coop)G.team=false;else G.winner=G.turn^1;G.flag=true;setMsg(`<strong>${esc(p.name)}</strong> ran out of time`);render();return endGame()}
   const txt=`<strong>${esc(p.name)}</strong> ran out of time`;
+  if(G.coop&&--G.turns<=0){G.team=false;render();return endGame()}
   G.turn^=1;setMsg(txt);G.note=txt;
   if(mode==="pass"){clr();return handOff()}
   render();if(cur().bot)botMove();
@@ -423,6 +431,7 @@ const isL=x=>x&&x!=="·";
 function reconcile(){
   if(!G)return;if(!G.arr)clr();if(!ME.lock)return;
   const gr=greensFor(G.sel);let lost=[];
+  SLOTS[G.sel].forEach(([r,c],i)=>{if(G.arr[i]==="·"&&!gr[i])G.arr[i]=G.known[r+","+c]||null});
   gr.forEach((g,i)=>{if(g&&isL(G.arr[i])){if(G.arr[i]!==g)lost.push(G.arr[i].toUpperCase());G.arr[i]="·"}});
   if(lost.length)setTimeout(()=>shake(`A new teal took your ${lost.join(", ")}: retype ${lost.length>1?"them":"it"}`),0);
 }
@@ -449,8 +458,8 @@ function render(){
   if(G.solved[G.sel]!==undefined){const f=IDS.find(s=>G.solved[s]===undefined);if(f&&f!==G.sel){G.sel=f;clr()}}
   reconcile();
   // scores
-  const pill=(p,i)=>`<div class="pl ${i===G.turn&&(G.phase==="play"||G.phase==="bonus")?"on":""} ${G.winner===i&&G.phase!=="bonus"?"champ":""}" id="pl${i}" style="--c:${p.c}"><span><span class="nm">${esc(p.name)}</span><span class="pips">${[0,1,2].map(n=>`<i class="${p.pts>n?"on":""}"></i>`).join("")}</span>${bank&&!p.bot&&i!==G.turn?`<span class="clock">${fmt(Math.max(0,p.bank))}</span>`:""}</span><b>${p.pts}</b></div>`;
-  $("score").innerHTML=pill(G.P[0],0)+`<div class="goal" title="First to solve three words wins">First to<b>3</b></div>`+pill(G.P[1],1);
+  const pill=(p,i)=>`<div class="pl ${i===G.turn&&(G.phase==="play"||G.phase==="bonus")?"on":""} ${!G.coop&&G.winner===i&&G.phase!=="bonus"?"champ":""}" id="pl${i}" style="--c:${p.c}"><span><span class="nm">${esc(p.name)}</span>${G.coop?"":`<span class="pips">${[0,1,2].map(n=>`<i class="${p.pts>n?"on":""}"></i>`).join("")}</span>`}${bank&&!p.bot&&i!==G.turn?`<span class="clock">${fmt(Math.max(0,p.bank))}</span>`:""}</span>${G.coop?"":`<b>${p.pts}</b>`}</div>`;
+  $("score").innerHTML=pill(G.P[0],0)+(G.coop?`<div class="goal${G.turns<=4&&G.phase==="play"?" low":""}" id="goal" title="Turns the team has left">Turns left<b>${Math.max(0,G.turns)}</b></div>`:`<div class="goal" id="goal" title="First to solve three words wins">First to<b>3</b></div>`)+pill(G.P[1],1);
   // turn bar
   const tb=$("turnbar"),mine=myTurn()||(G.turn===viewer()&&mode!=="pass"&&!cur().bot&&!cur().remote&&G.phase!=="over"&&!G.away);
   let label;
@@ -478,9 +487,9 @@ function render(){
   $("board").innerHTML=h;G.sent=G.fresh;G.fresh=[];
   // private history
   $("mineTitle").textContent=`${v.name}'s guesses`;
-  const all=v.h[G.sel]||[],shown=Date.now()-(G.showAt||0),hist=memory?(G.showLast===G.sel&&shown<SHOW?all.slice(-1):[]):all;
+  const share=G.coop&&!memory,all=share?G.P.flatMap((q,i)=>(q.h[G.sel]||[]).map(x=>({...x,c:q.c}))).sort((a,b)=>(a.n||0)-(b.n||0)):v.h[G.sel]||[],shown=Date.now()-(G.showAt||0),hist=memory?(G.showLast===G.sel&&shown<SHOW?all.slice(-1):[]):all;
   $("cnt").textContent=all.length?all.length+" guess"+(all.length>1?"es":""):"";
-  $("hist").innerHTML=hist.length?hist.map(x=>`<div class="row${memory&&shown>SHOW-1500?" going":""}">${[...x.w].map((ch,i)=>`<div class="t ${x.fb[i]}">${esc(ch)}</div>`).join("")}</div>`).join(""):`<div class="empty">${memory&&all.length?"Memory mode: it's all in your head now.":`No guesses at ${G.sel} yet.`}</div>`;
+  $("hist").innerHTML=hist.length?hist.map(x=>`<div class="row${memory&&shown>SHOW-1500?" going":""}${x.c?" tag":""}" style="${x.c?"--c:"+x.c:""}">${[...x.w].map((ch,i)=>`<div class="t ${x.fb[i]}">${esc(ch)}</div>`).join("")}</div>`).join(""):`<div class="empty"></div>`;
   $("hist").scrollTop=1e5;
   $("input").innerHTML=G.solved[G.sel]!==undefined?"":entry().map(x=>`<div class="t in ${x.k}">${esc(x.ch)}</div>`).join("");
   // keyboard colours from the viewer's own guesses at this word
@@ -536,7 +545,10 @@ function play(slot,w){
   const vis=seen(),done=IDS.filter(s=>G.solved[s]===undefined&&(s===slot&&fb==="GGGGG"||SLOTS[s].every(([r,c])=>vis[r+","+c])));
   for(const s of done){G.solved[s]=G.turn;p.pts++}
   if(done.length)txt=`<strong>${esc(p.name)}</strong> ${done.length>1?`solved ${done.length} words at once!`:"solved a word!"}`;
-  if(IDS.every(s=>G.solved[s]!==undefined)){if(G.winner===undefined)G.winner=G.turn;setMsg(txt);render();return setTimeout(endGame,900)}
+  if(G.coop){G.turns--;
+    if(IDS.every(s=>G.solved[s]!==undefined)){G.team=true;setMsg(txt);render();return setTimeout(endGame,900)}
+    if(G.turns<=0){G.team=false;setMsg(txt);render();return setTimeout(endGame,900)}}
+  else if(IDS.every(s=>G.solved[s]!==undefined)){if(G.winner===undefined)G.winner=G.turn;setMsg(txt);render();return setTimeout(endGame,900)}
   if(G.winner===undefined&&p.pts>=WIN){G.winner=G.turn;G.turn^=1;setMsg(txt);render();return setTimeout(winCard,900)}
   if(mode==="pass"){
     busy=true;render();setMsg(txt+` · <button class="ghost" id="passBtn" style="min-height:30px;padding:2px 10px">Done</button>`);
@@ -552,7 +564,7 @@ function handOff(){G.showLast=null;$("handT").textContent=`${cur().name}'s turn`
 function cands(p,slot){
   const sc=SLOTS[slot];
   const V=seen();
-  return WORDS.filter(w=>sc.every(([r,c],i)=>{const k=(V[r+","+c]||{}).ch;return !k||k===w[i]})&&p.h[slot].every(x=>score(w,x.w)===x.fb&&x.w!==w));
+  return WORDS.filter(w=>sc.every(([r,c],i)=>{const k=(V[r+","+c]||{}).ch;return !k||k===w[i]})&&(G.coop&&!memory?G.P.flatMap(q=>q.h[slot]):p.h[slot]).every(x=>score(w,x.w)===x.fb&&x.w!==w));
 }
 function botMove(){
   busy=true;thinking=true;render();
@@ -589,12 +601,12 @@ function ansAt(r,c){for(const sl of slotsAt(r,c)){const i=SLOTS[sl].findIndex(([
 // pixel fireworks: a low-res canvas over the page, bursts around the winner's score panel
 let fwRun=0;
 function fireworks(big){
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches||!G||G.winner==null)return;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches||!G||(G.winner==null&&!G.team))return;
   let cv=$("fw");if(!cv){cv=document.createElement("canvas");cv.id="fw";document.body.appendChild(cv)}
   const PX=4,W=cv.width=Math.ceil(innerWidth/PX),H=cv.height=Math.ceil(innerHeight/PX),cx=cv.getContext("2d");
   const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim()||"#fff";
-  const pal=[col(G.winner===0?"--me":"--opp"),col("--g"),col("--y"),"#ffffff","#ffd84a"];
-  const pill=$("pl"+G.winner),pr=pill?pill.getBoundingClientRect():{left:innerWidth/2,top:60,width:0,height:0};
+  const pal=[col(G.coop||G.winner===0?"--me":"--opp"),col(G.coop?"--opp":"--me"),col("--g"),col("--y"),"#ffffff","#ffd84a"];
+  const pill=G.coop?$("goal"):$("pl"+G.winner),pr=pill?pill.getBoundingClientRect():{left:innerWidth/2,top:60,width:0,height:0};
   const parts=[],shots=[],t0=performance.now(),run=++fwRun;
   const n=big?14:5;
   for(let i=0;i<n;i++){
@@ -611,7 +623,7 @@ function fireworks(big){
     if(parts.length||shots.length)requestAnimationFrame(frame);else cx.clearRect(0,0,W,H);
   })(t0);
 }
-function title(){const w=G.P[G.winner],l=G.P[G.winner^1];return G.flag?`${w.name} wins on time (${w.pts}–${l.pts})`:`${w.name} wins ${w.pts}–${l.pts}`}
+function title(){if(G.coop)return G.team?`Board cleared with ${G.turns} turn${G.turns===1?"":"s"} to spare!`:G.flag?"Out of time":`Out of turns: ${IDS.filter(s=>G.solved[s]!==undefined).length} of 5 solved`;const w=G.P[G.winner],l=G.P[G.winner^1];return G.flag?`${w.name} wins on time (${w.pts}–${l.pts})`:`${w.name} wins ${w.pts}–${l.pts}`}
 function winCard(){
   G.phase="won";if(NET!=="srv")stopClock();busy=true;thinking=false;render();
   const left=IDS.filter(s=>G.solved[s]===undefined).length;
@@ -626,12 +638,12 @@ function endGame(){
   const un=IDS.filter(s=>G.solved[s]===undefined).length;
   $("endT").textContent=title();
   $("endR").textContent=un?`Dashed squares are the letters nobody found.`:`Every word cracked.`;
-  $("logBtn").hidden=false;$("chgBtn").hidden=NET!=="srv";
-  $("end").classList.add("over","show");render();showProposal();fireworks(true);
+  $("logBtn").hidden=false;$("chgBtn").hidden=false;
+  $("end").classList.add("over","show");render();showProposal();if(!G.coop||G.team)fireworks(true);
 }
 // ---- changing settings between online games ----
 let proposing=null;
-const okSet=x=>x&&typeof x==="object"?{spell:x.spell==="us"?"us":"uk",timer:["0","60","20","bank"].includes(x.timer)?x.timer:"0",diff:["normal","challenging","insane"].includes(x.diff)?x.diff:"normal"}:null;
+const okSet=x=>x&&typeof x==="object"?{spell:x.spell==="us"?"us":"uk",timer:["0","60","20","bank"].includes(x.timer)?x.timer:"0",diff:["normal","challenging","insane"].includes(x.diff)?x.diff:"normal",mode:x.mode==="coop"?"coop":"battle"}:null;
 function changeLines(ns,old){const a=describe(ns),b=old?describe(old):[];return a.map((t,i)=>`<li class="${b[i]&&b[i]!==t?"chg":""}">${esc(t)}</li>`).join("")}
 function showProposal(){
   if(!G||NET!=="srv")return;
@@ -644,7 +656,7 @@ function showProposal(){
   else if(a&&a.mine)t=a.ok?"New settings accepted for the rematch.":"You kept the old settings.";
   st.hidden=!t;st.textContent=t;st.className="status"+(a&&!a.ok&&!a.mine?" no":"");
 }
-$("chgBtn").onclick=()=>{proposing={...S};Object.assign(S,G.settings||{});openSettings()};
+$("chgBtn").onclick=()=>{if(NET==="srv"){proposing={...S};Object.assign(S,G.settings||{})}openSettings()};
 $("propYes").onclick=()=>{send({t:"answer",ok:true});$("prop").classList.remove("show")};
 $("propNo").onclick=()=>{send({t:"answer",ok:false});$("prop").classList.remove("show")};
 function keepGoing(){G.phase="bonus";busy=false;$("end").classList.remove("show");$("keepBtn").hidden=true;$("giveBtn").hidden=false;setMsg(`Bonus round: the winner is locked, but words still count.`);render();if(cur().bot)botMove();else if(mode==="pass")handOff()}
@@ -659,7 +671,7 @@ const LOOP=/[?&]loop/.test(location.search);
 const INVITE_MIN=15;
 let ws=null,wsWant=false,retryT=null,retries=0,lastMsg=0,beat=null,netCode="",myToken="",lastMv=-1,hosting=false,waitTick=null;
 const randTok=()=>Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);
-const settingsStr=()=>[S.spell,S.timer,S.diff[0],S.starter].join("-");
+const settingsStr=()=>[S.spell,S.timer,S.diff[0],S.starter,S.mode==="coop"?"c":"b"].join("-");
 function wsURL(code,p){return (LOOP?"ws://loop.test":SERVER).replace(/^http/,"ws").replace(/\/+$/,"")+"/room/"+code+"?"+new URLSearchParams(p)}
 class LoopSocket{ // test-only stand-in for WebSocket, talks to a test harness page that runs the server code
   constructor(url){this.id="c"+Math.random().toString(36).slice(2);this.readyState=0;this.bc=new BroadcastChannel("xw-srv");
@@ -717,7 +729,7 @@ function inviteLink(){
   const p=new URLSearchParams({join:netCode,from:($("n1").value.trim()).slice(0,12),g:settingsStr()});
   return location.origin+location.pathname+"?"+p;
 }
-function inviteText(){return `Crosspatch! ${$("n1").value.trim()||ANON} has challenged you to a duel!\n\n${describe(S).join("\n")}\n\nAccept (or not) here:`}
+function inviteText(){return `Crosspatch! ${$("n1").value.trim()||ANON} ${S.mode==="coop"?"wants to team up with you!":"has challenged you to a duel!"}\n\n${describe(S).join("\n")}\n\nAccept (or not) here:`}
 function hostGame(){
   if(!serverReady())return;
   netClose();applyGame();NET="srv";hosting=true;G=null;prevPhase="";lastMv=-1;
@@ -774,7 +786,7 @@ function onView(v){
   const fresh=v.mv!==lastMv?(v.fresh||[]).filter(k=>/^[0-4],[0-4]$/.test(k)):[];lastMv=v.mv;
   Object.assign(G,{known,kexp,solved,turn:v.turn===0?0:1,winner:v.winner===0||v.winner===1?v.winner:undefined,phase:["ready","play","won","bonus","over"].includes(v.phase)?v.phase:"play",
     ready:Array.isArray(v.ready)?[!!v.ready[0],!!v.ready[1]]:[false,false],count:+v.count||0,fresh,ans:v.ans&&typeof v.ans==="object"?v.ans:null,
-    away:false,oppAway:!!v.away,pending:false,flag:!!v.flag,settings:okSet(v.settings),
+    away:false,oppAway:!!v.away,pending:false,flag:!!v.flag,settings:okSet(v.settings),coop:!!v.coop,turns:+v.turns||0,team:v.team===true||v.team===false?v.team:null,
     proposal:v.proposal&&okSet(v.proposal.s)?{mine:!!v.proposal.mine,s:okSet(v.proposal.s)}:null,answer:v.answer&&okSet(v.answer.s)?{mine:!!v.answer.mine,ok:!!v.answer.ok,s:okSet(v.answer.s)}:null,
     P:[{name:String(P[0].name||"You").slice(0,12),pts:+P[0].pts||0,h:okH(P[0].h),bank:+P[0].bank||0,c:"var(--me)"},{name:String(P[1].name||"Them").slice(0,12),pts:+P[1].pts||0,h:okH(P[1].h),bank:+P[1].bank||0,c:"var(--opp)",remote:true}]});
   timer=+v.timer||0;bank=!!v.bank;memory=!!v.memory;fade=!!v.fade;busy=false;
@@ -806,6 +818,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){clearInte
 function segSet(id,v){[...$(id).children].forEach(x=>x.classList.toggle("on",x.dataset.v===String(v)))}
 const seg=(id,fn)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b||$(id).classList.contains("off"))return;segSet(id,b.dataset.v);fn(b.dataset.v)});
 function syncSettings(){
+  segSet("modeSet",S.mode||"battle");$("modeNote").textContent=S.mode==="coop"?`Work together to clear the whole board in ${COOP_TURNS[S.diff]||16} turns between you (that's ${(COOP_TURNS[S.diff]||16)/2} each).${S.diff==="normal"?" You see each other's guesses.":" You only see each other's teals."}`:"First to solve three words wins.";
   segSet("spellSeg",S.spell);segSet("timeSeg",S.timer);segSet("diffSeg",S.diff);segSet("startSeg",S.starter);
   segSet("lockSeg",ME.lock?1:0);segSet("themeSeg",ME.theme);segSet("buzzSeg",ME.buzz?1:0);
   $("timeNote").textContent={"0":"Take as long as you like over each guess.","60":"60 seconds for each guess. Run out and you lose that turn.","20":"20 seconds for each guess. Run out and you lose that turn.",bank:"Chess clock: 3 minutes each for the whole game, running only on your own turn. Hit zero and you lose, even if you're ahead."}[S.timer]||"";
@@ -814,11 +827,14 @@ function syncSettings(){
   ["spellSeg","timeSeg","diffSeg"].forEach(id=>$(id).classList.toggle("off",guest));
   $("startSeg").classList.toggle("off",NET==="srv");
   $("gameNote").textContent=proposing?`Choose your settings, and tap "Done" to send them to your opponent for approval.`:guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
-  $("sumTxt").textContent=[S.spell==="us"?"US":"UK",S.timer==="0"?"No timer":S.timer==="bank"?"Blitz":S.timer+" s turns",{normal:"Normal",challenging:"Challenging",insane:"Insane"}[S.diff],S.starter==0?"You start":"They start"].join(" · ");
+  $("introP").textContent=S.mode==="coop"?`Five hidden words, crossword-style. Co-op: clear the whole board together in ${COOP_TURNS[S.diff]||16} turns.`:"Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.";
+  $("oppLab").textContent=S.mode==="coop"?"Partner":"Opponent";
+  $("sumTxt").textContent=[S.mode==="coop"?"Co-op":"Battle",S.spell==="us"?"US":"UK",S.timer==="0"?"No timer":S.timer==="bank"?"Blitz":S.timer+" s turns",{normal:"Normal",challenging:"Challenging",insane:"Insane"}[S.diff],S.starter==0?"You start":"They start"].join(" · ");
 }
 const saveS=()=>{if(!proposing)store.set("xwdl-game",S)};
 seg("spellSeg",v=>{S.spell=v;saveS();syncSettings()});
 seg("timeSeg",v=>{S.timer=v;saveS();syncSettings()});
+seg("modeSet",v=>{S.mode=v;saveS();syncSettings()});
 seg("diffSeg",v=>{S.diff=v;delete S.memory;saveS();syncSettings()});
 seg("startSeg",v=>{S.starter=+v;store.set("xwdl-game",S);syncSettings()});
 seg("lockSeg",v=>{ME.lock=v==="1";store.set("xwdl-me",ME);if(G){clr();render()}});
@@ -828,7 +844,7 @@ let settingsFrom=null;
 function openSettings(){if(shown("settings"))return;settingsFrom=[...document.querySelectorAll(".ov.show")].map(o=>o.id);closeAll();syncSettings();$("settings").classList.add("show")}
 $("gearBtn").onclick=openSettings;$("sumBtn").onclick=openSettings;
 $("setDone").onclick=()=>{
-  if(proposing){const ch=G&&G.settings&&(S.spell!==G.settings.spell||S.timer!==G.settings.timer||S.diff!==G.settings.diff);
+  if(proposing){const ch=G&&G.settings&&(S.spell!==G.settings.spell||S.timer!==G.settings.timer||S.diff!==G.settings.diff||(S.mode||"battle")!==G.settings.mode);
     if(ch)send({t:"propose",s:settingsStr()});Object.assign(S,proposing);proposing=null}
   $("settings").classList.remove("show");(settingsFrom||[]).forEach(id=>$(id).classList.add("show"));settingsFrom=null;syncSettings();if(G)render()};
 
@@ -869,14 +885,14 @@ $("giveBtn").onclick=()=>NET==="srv"?send({t:"reveal"}):reveal();
 
 // invitation landing page
 function showInvite(c,from,g){
-  const [sp,tm,mem,st]=(g||"").split("-");
-  const s={spell:sp==="us"?"us":"uk",timer:TIMES[tm]?tm:"0",diff:{n:"normal",c:"challenging",i:"insane","1":"challenging"}[mem]||"normal"};
-  const show=(host,s)=>{$("invT").textContent=`${host||ANON} has challenged you to a duel!`;$("invTerms").innerHTML=describe(s).map(t=>`<li>${esc(t)}</li>`).join("")};
+  const [sp,tm,mem,st,md]=(g||"").split("-");
+  const s={spell:sp==="us"?"us":"uk",timer:TIMES[tm]?tm:"0",diff:{n:"normal",c:"challenging",i:"insane","1":"challenging"}[mem]||"normal",mode:md==="c"?"coop":"battle"};
+  const show=(host,s)=>{$("invT").textContent=`${host||ANON} ${s.mode==="coop"?"wants to team up with you!":"has challenged you to a duel!"}`;$("invTerms").innerHTML=describe(s).map(t=>`<li>${esc(t)}</li>`).join("")};
   show((from||"").trim().slice(0,12),s);
   const status=(cls,t)=>{const x=$("invStatus");x.hidden=false;x.className="status"+(cls?" no":"");x.textContent=t};
   oneShot(c,{mode:"peek"},m=>{
     if(!m)return;
-    if(m.status==="open")show(String(m.host||"").slice(0,12),{spell:m.settings.spell,timer:m.settings.timer,diff:m.settings.diff});
+    if(m.status==="open")show(String(m.host||"").slice(0,12),{spell:m.settings.spell,timer:m.settings.timer,diff:m.settings.diff,mode:m.settings.mode==="coop"?"coop":"battle"});
     else if(m.status==="expired")status(1,"This invitation has expired. Ask them to send a new one.");
     else if(m.status==="busy")status(1,"This game has already started with someone else.");
     else if(m.status==="none")status(1,"There's no game waiting under this link. It may have been cancelled.");
@@ -957,7 +973,7 @@ function demoWin(el){el.onclick=null;
   ${miniBoard(null,K)}<div class="cap">Three words first: the octopus wins, even with a word (L?V?R) still hidden.</div>`}
 function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>Crosspatch</b><span class="hb"><span class="ghost">New</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
   <div class="cap">↑ The cog sits top right on every screen</div>
-  <ul class="terms dbar" style="margin:0"><li>Game: timed turns, blitz, difficulty (normal, challenging, insane), spelling, who starts</li><li>Personal: lock in teals, light or dark, buzz on your turn</li></ul>`}
+  <ul class="terms dbar" style="margin:0"><li>Game: battle or co-op, timed turns, blitz, difficulty (normal, challenging, insane), spelling, who starts</li><li>Personal: lock in teals, light or dark, buzz on your turn</li></ul>`}
 
 // ================= toolbar lives in whichever card is showing =================
 document.querySelectorAll(".ov .card").forEach(card=>{
