@@ -1,4 +1,4 @@
-// CrossWars server: one Durable Object ("GameRoom") per game code.
+// Crosspatch server: one Durable Object ("GameRoom") per game code.
 // Phones connect with a WebSocket to /room/<CODE>?mode=create|join|peek|decline&...
 import { DurableObject } from "cloudflare:workers";
 import { Room } from "./room.js";
@@ -33,6 +33,6 @@ export default {
     const url = new URL(request.url);
     const m = url.pathname.match(/^\/room\/([A-Z0-9]{4})$/);
     if (m) return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request);
-    return new Response("CrossWars server is running.", { headers: { "content-type": "text/plain", "access-control-allow-origin": "*" } });
+    return new Response("Crosspatch server is running.", { headers: { "content-type": "text/plain", "access-control-allow-origin": "*" } });
   },
 };

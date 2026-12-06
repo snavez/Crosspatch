@@ -1,4 +1,4 @@
-// CrossWars game room: the referee. Holds the secret words, scores every guess, runs the clocks,
+// Crosspatch game room: the referee. Holds the secret words, scores every guess, runs the clocks,
 // and sends each player only what they're allowed to see. Runs inside a Cloudflare Durable Object
 // (see worker.js), but has no Cloudflare-specific code so it can be tested anywhere.
 import DATA from "./words.js";

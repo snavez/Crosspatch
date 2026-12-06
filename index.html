@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CrossWars</title>
+<title>Crosspatch</title>
 <meta name="description" content="A head-to-head crossword duel. Five hidden words, shared teals, private clues.">
-<meta property="og:title" content="CrossWars: you've been challenged to a duel">
+<meta property="og:title" content="Crosspatch: you've been challenged to a duel">
 <meta property="og:description" content="Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to three wins.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800;900&display=swap" rel="stylesheet">
@@ -55,7 +55,7 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 .msg strong{color:var(--ink)}
 .msg.bad{color:var(--bad);font-weight:700}
 </style>
-<header><h1>CrossWars</h1><span class="hb" id="tools">
+<header><h1>Crosspatch</h1><span class="hb" id="tools">
 <button class="ghost" id="giveBtn" hidden>Reveal</button>
 <button class="ghost" id="newBtn">New</button>
 <button class="ghost icon" id="helpBtn" title="Tutorial" aria-label="Tutorial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.2 9.2a3 3 0 0 1 5.6 1.3c0 2-3 2.5-3 4.3"/><circle cx="12" cy="17.8" r=".6" fill="currentColor"/></svg></button>
@@ -170,7 +170,7 @@ body:has(.finpanel.show) .priv,body:has(.finpanel.show) .kb{display:none}
 .resume .go{margin-top:6px;min-height:44px;font-size:16px}
 </style>
 <div class="ov show" id="setup"><div class="card">
-<h3>CrossWar!</h3>
+<h3>Pick a fight</h3>
 <div id="resumeBox"></div>
 <p>Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.</p>
 <label for="n1">Your name</label><input id="n1" placeholder="Your name" maxlength="12" autocomplete="nickname">
@@ -184,7 +184,7 @@ body:has(.finpanel.show) .priv,body:has(.finpanel.show) .kb{display:none}
 </div></div>
 
 <div class="ov" id="invite"><div class="card">
-<h3>CrossWars!</h3>
+<h3>Crosspatch!</h3>
 <p id="invT" style="color:var(--ink);font-weight:800;font-size:18px"></p>
 <ul class="terms" id="invTerms"></ul>
 <label for="n1b">Your name</label><input id="n1b" placeholder="Your name" maxlength="12" autocomplete="nickname">
@@ -646,9 +646,9 @@ function keepGoing(){G.phase="bonus";busy=false;$("end").classList.remove("show"
 function reveal(){if(G)endGame()}
 function rematch(){const s=starter^1;applyGame();starter=s;start()}
 
-// ================= online play: the CrossWars server is the referee =================
-// Your server's address (from "npx wrangler deploy"), e.g. https://crosswars.yourname.workers.dev
-const SERVER="https://crosswars.snavez.workers.dev";
+// ================= online play: the Crosspatch server is the referee =================
+// Your server's address (from "npx wrangler deploy"), e.g. https://crosspatch.yourname.workers.dev
+const SERVER="https://crosspatch.snavez.workers.dev";
 const CODECH="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const LOOP=/[?&]loop/.test(location.search);
 const INVITE_MIN=15;
@@ -712,7 +712,7 @@ function inviteLink(){
   const p=new URLSearchParams({join:netCode,from:($("n1").value.trim()).slice(0,12),g:settingsStr()});
   return location.origin+location.pathname+"?"+p;
 }
-function inviteText(){return `CrossWars! ${$("n1").value.trim()||ANON} has challenged you to a duel!\n\n${describe(S).join("\n")}\n\nAccept (or not) here:`}
+function inviteText(){return `Crosspatch! ${$("n1").value.trim()||ANON} has challenged you to a duel!\n\n${describe(S).join("\n")}\n\nAccept (or not) here:`}
 function hostGame(){
   if(!serverReady())return;
   netClose();applyGame();NET="srv";hosting=true;G=null;prevPhase="";lastMv=-1;
@@ -728,7 +728,7 @@ function showInviteWait(m){
       <button class="go me" id="shareL">Send invite</button><button class="go alt" id="copyL" style="margin-top:8px">Copy link</button>
       <p class="note" style="margin-top:10px">${describe(S).map(esc).join(" · ")}</p><div class="status" id="hostStatus">Nobody's taken the bait yet…</div>
       <p class="note" id="expNote"></p>${window.Notification&&Notification.permission==="default"?'<button class="ghost" id="notifyBtn" style="width:100%;min-height:40px;margin-top:6px">Alert me when they accept</button>':""}`);
-    $("shareL").onclick=async()=>{const data={title:"CrossWars challenge",text:inviteText(),url:link};
+    $("shareL").onclick=async()=>{const data={title:"Crosspatch challenge",text:inviteText(),url:link};
       if(navigator.share){try{await navigator.share(data);$("hostStatus").textContent="Invite sent. Waiting for them to open it…"}catch(e){}}
       else{try{await navigator.clipboard.writeText(data.text+" "+link);$("shareL").textContent="Invite copied: paste it into a message"}catch(e){$("shareL").textContent="Couldn't copy: use Copy link"}}};
     $("copyL").onclick=async()=>{try{await navigator.clipboard.writeText(link);$("copyL").textContent="Link copied"}catch(e){$("copyL").textContent="Copy failed"}};
@@ -951,7 +951,7 @@ function demoWin(el){el.onclick=null;
   const K={};[["0","slyly"],["2","privy"],["4","adorn"]].forEach(([r,w])=>[...w].forEach((c,i)=>K[r+","+i]=c));K["1,1"]="u";K["3,1"]="i";
   el.innerHTML=`<div class="score dbar" style="margin:0"><div class="pl on" style="--c:var(--me)"><span><span class="nm">OctorDoctopus</span>${pips(3)}</span><b>3</b></div><div class="goal">First to<b>3</b></div><div class="pl" style="--c:var(--opp)"><span><span class="nm">Mr_Kerosene</span>${pips(1)}</span><b>1</b></div></div>
   ${miniBoard(null,K)}<div class="cap">Three words first: the octopus wins, even with D2 (L?V?R) still hidden.</div>`}
-function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>CrossWar!</b><span class="hb"><span class="ghost">New</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
+function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>Pick a fight</b><span class="hb"><span class="ghost">New</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
   <div class="cap">↑ The cog sits top right on every screen</div>
   <ul class="terms dbar" style="margin:0"><li>Game: timed turns, blitz, difficulty (normal, challenging, insane), spelling, who starts</li><li>Personal: lock in teals, light or dark, buzz on your turn</li></ul>`}
 

@@ -1,4 +1,4 @@
-# CrossWars game server
+# Crosspatch game server
 
 This little server is the referee for online games. It holds the secret words, scores the guesses, runs the clocks, and keeps each game alive even when a phone goes to sleep or switches apps. It runs free on Cloudflare (Workers + Durable Objects).
 
@@ -8,7 +8,7 @@ This little server is the referee for online games. It holds the secret words, s
 2. **Node.js**: open PowerShell and run `node -v`. If it says v20 or newer, you're set. Otherwise install the LTS version from https://nodejs.org.
 3. **Go to this folder** in PowerShell:
    ```
-   cd D:\Coding\CrossWars\server
+   cd D:\Coding\Crosspatch\server
    ```
 4. **Log in** (a browser window opens; click Allow):
    ```
@@ -19,8 +19,8 @@ This little server is the referee for online games. It holds the secret words, s
    npx wrangler deploy
    ```
    If it asks you to choose a `workers.dev` subdomain, pick any name you like (for example your name).
-   At the end it prints your server's address, something like `https://crosswars.yourname.workers.dev`.
-6. **Check it**: open that address in a browser. It should say "CrossWars server is running."
+   At the end it prints your server's address, something like `https://crosspatch.yourname.workers.dev`.
+6. **Check it**: open that address in a browser. It should say "Crosspatch server is running."
 7. **Connect the game**: give Claude the address, or open `index.html`, find the line `const SERVER="";` and put the address between the quotes. Then upload `index.html` to GitHub as usual.
 
 ## Updating the server later
