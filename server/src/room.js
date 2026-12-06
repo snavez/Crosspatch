@@ -5,7 +5,7 @@ import DATA from "./words.js";
 
 const IDS = ["A1", "A2", "A3", "D1", "D2"], WIN = 3, BANK = 180, INVITE_MS = 15 * 60e3;
 // insane mode: a teal stays on the board this long after it is found (ms), unless its word is solved
-export const LIFE = 45e3;
+export const LIFE = 30e3;
 const row = r => [0, 1, 2, 3, 4].map(c => [r, c]), col = c => [0, 1, 2, 3, 4].map(r => [r, c]);
 const SLOTS = { A1: row(0), A2: row(2), A3: row(4), D1: col(1), D2: col(3) };
 const slotsAt = (r, c) => IDS.filter(s => SLOTS[s].some(([a, b]) => a === r && b === c));
@@ -22,11 +22,14 @@ function lex(d) {
   for (const w of words) (idx[w[1] + w[3]] = idx[w[1] + w[3]] || []).push(w);
   return (LEX[d] = { words, dict, idx });
 }
-function makeGrid(d) {
+export function makeGrid(d) {
   const { words, idx } = lex(d);
   for (let n = 0; n < 500000; n++) {
     const d1 = pick(words), d2 = pick(words), rows = [0, 2, 4].map(p => idx[d1[p] + d2[p]]);
     if (d1 === d2 || !rows.every(x => x)) continue;
+    // an across word whose 2nd/4th letters are rare would be forced whenever that pair comes up: skip such grids
+    // often enough that every word turns up about as often as the rest
+    if (Math.random() > rows.reduce((p, r) => p * Math.min(1, r.length / 8), 1)) continue;
     const g = { A1: pick(rows[0]), A2: pick(rows[1]), A3: pick(rows[2]), D1: d1, D2: d2 };
     if (new Set(Object.values(g)).size === 5) return g;
   }

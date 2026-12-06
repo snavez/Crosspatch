@@ -58,8 +58,8 @@ const F2 = connect("finn2", { mode: "join", token: "tokF", name: "Finn" }); asse
 saved.game.known["4,0"] = ans.A3[0]; saved.game.kt["4,0"] = now; rehydrate();
 const vis = () => H.last("view").known["4,0"];
 { const g = saved.game, who = g.turn === 0 ? H : F2; say(who, { t: "guess", slot: "D2", w: "stare" }); }
-assert.equal(vis(), ans.A3[0], "still visible"); assert.ok(H.last("view").kl["4,0"] > 40e3, "time left sent");
-tick(46e3); { const g = saved.game, who = g.turn === 0 ? H : F2; say(who, { t: "guess", slot: "D2", w: "stare" }); }
+assert.equal(vis(), ans.A3[0], "still visible"); assert.ok(H.last("view").kl["4,0"] > 25e3, "time left sent");
+tick(31e3); { const g = saved.game, who = g.turn === 0 ? H : F2; say(who, { t: "guess", slot: "D2", w: "stare" }); }
 assert.equal(vis(), undefined, "faded away");
 
 // --- play to three: won, keep going, reveal ---
