@@ -565,7 +565,7 @@ function play(slot,w){
     if(IDS.every(s=>G.solved[s]!==undefined)){G.team=true;setMsg(txt);render();return setTimeout(endGame,900)}
     if(G.turns<=0){G.team=false;setMsg(txt);render();return setTimeout(endGame,900)}}
   else if(IDS.every(s=>G.solved[s]!==undefined)){if(G.winner===undefined)G.winner=G.turn;setMsg(txt);render();return setTimeout(endGame,900)}
-  if(G.winner===undefined&&p.pts>=WIN){G.winner=G.turn;G.turn^=1;setMsg(txt);render();return setTimeout(winCard,900)}
+  if(!G.coop&&G.winner===undefined&&p.pts>=WIN){G.winner=G.turn;G.turn^=1;setMsg(txt);render();return setTimeout(winCard,900)}
   if(mode==="pass"){
     busy=true;render();setMsg(txt+` · <button class="ghost" id="passBtn" style="min-height:30px;padding:2px 10px">Done</button>`);
     $("passBtn").onclick=()=>{busy=false;G.turn^=1;clr();handOff();setMsg(txt)};
