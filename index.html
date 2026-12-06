@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crosspatch">
 <title>Crosspatch</title>
 <meta name="description" content="A head-to-head crossword duel. Five hidden words, shared teals, private clues.">
 <meta property="og:title" content="Crosspatch: you've been challenged to a duel">
@@ -385,6 +390,15 @@ function checkReady(){
   const t=setInterval(()=>{if(!G||G.gid!==g){clearInterval(t);return}
     G.count--;if(G.count>0){render();showReady()}else{clearInterval(t);G.count=0;begin(false)}},1000);
 }
+// back button / swipe-back during a game: the first press is caught, a second one within 2.5 s leaves
+const liveGame=()=>!!(G&&G.phase!=="over"&&!shown("setup"));
+function guardBack(){if(liveGame()&&!(history.state&&history.state.xw))try{history.pushState({xw:1},"")}catch(e){}}
+let backArm=0;
+addEventListener("popstate",()=>{
+  if(!liveGame())return;
+  if(Date.now()-backArm<2500){backArm=0;history.back();return}
+  backArm=Date.now();guardBack();shake("Tap back again to leave the game");
+});
 function setMsg(h){$("msg").classList.remove("bad");$("msg").innerHTML=h}
 function closeAll(){document.querySelectorAll(".ov").forEach(o=>o.classList.remove("show"))}
 
@@ -454,7 +468,7 @@ function delLetter(){const a=G.arr,last=()=>{for(let i=4;i>=0;i--)if(a[i])return
   let i=last();if(i<0)return;a[i]=null;while((i=last())>=0&&a[i]==="·")a[i]=null}
 
 // ---------- render ----------
-function render(){
+function render(){guardBack();
   if(!G)return;
   const v=G.P[viewer()];
   if(G.solved[G.sel]!==undefined){const f=IDS.find(s=>G.solved[s]===undefined);if(f&&f!==G.sel){G.sel=f;clr()}}
