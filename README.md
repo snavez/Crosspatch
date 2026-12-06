@@ -1,8 +1,8 @@
-# CrossWars
+# Crosspatch
 
 A head-to-head word duel on a crossword grid. Two players race to crack five hidden words that cross each other in a grid.
 
-**Play:** https://snavez.github.io/CrossWars
+**Play:** https://snavez.github.io/Crosspatch
 
 ## How it works
 

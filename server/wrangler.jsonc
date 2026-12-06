@@ -1,6 +1,6 @@
 {
-  // CrossWars game server (Cloudflare Workers free plan)
-  "name": "crosswars",
+  // Crosspatch game server (Cloudflare Workers free plan)
+  "name": "crosspatch",
   "main": "src/worker.js",
   "compatibility_date": "2026-06-01",
   "durable_objects": {
