@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><body>test server<script type="module">
+// Runs the real room.js in a browser tab and talks to game pages over a BroadcastChannel (test only).
+import { Room } from "./src/room.js";
+const bc = new BroadcastChannel("xw-srv"), rooms = {}, socks = {};
+function roomFor(code) {
+  if (rooms[code]) return rooms[code];
+  const set = new Set(); let timer = null; const r = { set };
+  r.room = new Room(null, { list: () => [...set].map(s => ({ sock: s, meta: s.meta })), save: () => {}, now: () => Date.now(),
+    alarm: t => { clearTimeout(timer); if (t) timer = setTimeout(() => r.room.alarm(), Math.max(0, t - Date.now())); } });
+  return (rooms[code] = r);
+}
+bc.onmessage = e => {
+  const m = e.data; if (m.to !== "srv") return;
+  if (m.k === "open") {
+    const u = new URL(m.url), code = u.pathname.split("/").pop(), r = roomFor(code);
+    const s = { id: m.from, readyState: 1, meta: null, send: d => bc.postMessage({ to: m.from, k: "msg", data: d }),
+      close: () => { if (s.readyState === 3) return; s.readyState = 3; r.set.delete(s); bc.postMessage({ to: m.from, k: "close" }); } };
+    socks[m.from] = { s, r }; r.set.add(s);
+    bc.postMessage({ to: m.from, k: "opened" });
+    r.room.connect(s, Object.fromEntries(u.searchParams), meta => { s.meta = meta; });
+  } else if (m.k === "msg") { const x = socks[m.from]; if (x && x.s.readyState === 1) x.r.room.message(x.s, x.s.meta || {}, m.data); }
+  else if (m.k === "close") { const x = socks[m.from]; if (x) { x.s.readyState = 3; x.r.set.delete(x.s); x.r.room.closed(); } }
+};
+window.ready = true; window.rooms = rooms;
+</script></body></html>

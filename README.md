@@ -1,0 +1,35 @@
+# CrossWars
+
+A head-to-head word duel on a crossword grid. Two players race to crack five hidden words that cross each other in a grid.
+
+**Play:** https://snavez.github.io/CrossWars
+
+## How it works
+
+- Five hidden 5-letter words: three across (A1–A3) and two down (D1, D2). Each down word crosses all three across words.
+- Players take turns guessing any word. You get full feedback on your own guess: teal (bold edge) for the right letter in the right spot, orange (dashed edge) for a letter elsewhere in the word, dark (faint edge) for a letter not in it.
+- **Only teals are shared.** They land on the common board for both players. Your oranges, darks, and even the word you guessed stay private, so a good guess can help your opponent too.
+- Solve a word to score it. **First to three wins.** After that you can keep going to crack the rest for the final tally, or reveal the answers.
+
+## Ways to play
+
+- **Online:** invite someone with a link (Signal, SMS, email…). They see who's challenging them and the game settings, then choose "I accept!" or "Not on your nelly!".
+- **Easy / hard bot:** play against the computer. The bot only uses the shared board and its own feedback.
+- **Pass & play:** two people, one phone.
+
+## Settings
+
+- **Game** (chosen by whoever creates the game): spelling (UK/NZ or US), timer (off, 60 s or 20 s a turn, or a 3-minute blitz chess clock), difficulty (Normal; Challenging, where each result shows for 6 seconds; Insane, where unsolved teals also vanish 45 seconds after they are found), and who starts.
+- **Personal:** lock in teal letters, light or dark theme, buzz on your turn (Android).
+
+## How it's built
+
+- `index.html`: the whole game in one self-contained page, served by GitHub Pages. Bots and pass & play run entirely in the browser.
+- `server/`: a small Cloudflare Worker with one Durable Object per game. For online games it's the referee: it holds the secret words, scores guesses, runs the clocks, and sends each player only what they're allowed to see. Phones connect by WebSocket and reconnect automatically after switching apps or sleeping. See `server/README.md` to deploy.
+- Words: about 2,000 common answer words (no plurals or -ed forms), with guesses checked against the SCOWL spell-checker word lists (UK and US).
+
+## Updating
+
+- **Game page:** edit `index.html` and commit; GitHub Pages republishes within a minute or two.
+- **Server:** from `server/`, run `npx wrangler deploy`.
+- **Tests:** `node server/test/room.test.mjs` checks the server's game rules.
