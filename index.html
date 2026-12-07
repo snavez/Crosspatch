@@ -329,7 +329,8 @@ const slotsAt=(r,c)=>IDS.filter(s=>SLOTS[s].some(([a,b])=>a===r&&b===c));
 
 // ---------- settings ----------
 const S=Object.assign({spell:"uk",timer:"0",memory:false,starter:1,mode:"battle"},store.get("xwdl-game",{}));      // game settings (host decides)
-const ME=Object.assign({lock:true,theme:"auto",buzz:true},store.get("xwdl-me",{}));                  // personal settings
+const ME=Object.assign({lock:false,theme:"auto",buzz:true},store.get("xwdl-me",{}));                 // personal settings (this browser only)
+if(ME.v!==2){ME.lock=false;ME.v=2;store.set("xwdl-me",ME)}   // lock-in-teals now starts off: reset the old default once
 let mode=store.get("xwdl-mode","online"),net="host";
 if(!S.diff)S.diff=S.memory?"challenging":"normal";
 let spell="uk",timer=0,bank=false,memory=false,fade=false,starter=1,coop=false;
@@ -529,7 +530,16 @@ function turnCue(){
 }
 
 // ---------- input ----------
-function select(s){if(G&&G.solved[s]===undefined&&!(busy&&!thinking)){if(G.sel!==s){G.sel=s;clr();G.showLast=null}render()}}
+function select(s){if(G&&G.solved[s]===undefined&&!(busy&&!thinking)){if(G.sel!==s){G.sel=s;clr();restoreDraft();G.showLast=null}render()}}
+// co-op: after the partner guesses a word without solving it, jump to that word so you can see their result,
+// unless your own typing row is already full (you're lined up to guess). Letters you'd typed are kept for when you go back.
+function restoreDraft(){const d=(G.drafts||{})[G.sel];if(d){G.arr=d;delete G.drafts[G.sel]}}
+function followPartner(slot){
+  if(!G||!G.coop||!slot||slot===G.sel||G.solved[slot]!==undefined||G.solved[G.sel]!==undefined)return;
+  if(word())return;
+  if((G.arr||[]).some(isL)){G.drafts=G.drafts||{};G.drafts[G.sel]=G.arr}
+  G.sel=slot;clr();restoreDraft();G.showLast=null;
+}
 function nextSlot(d){const open=IDS.filter(s=>G.solved[s]===undefined);if(!open.length)return;const i=open.indexOf(G.sel);select(open[(i+d+open.length)%open.length])}
 function key(k){
   if(!G||G.phase==="over"||(busy&&!thinking)||G.solved[G.sel]!==undefined||G.pending)return;
@@ -571,6 +581,7 @@ function play(slot,w){
     $("passBtn").onclick=()=>{busy=false;G.turn^=1;clr();handOff();setMsg(txt)};
     return;
   }
+  if(G.coop&&p.bot)followPartner(slot);
   G.turn^=1;setMsg(txt);render();
   if(cur().bot)botMove();
 }
@@ -809,6 +820,8 @@ function onView(v){
   const cnt=o=>IDS.reduce((n,s)=>n+o[s].length,0);
   if(G.prevH&&cnt(G.P[0].h)>cnt(G.prevH)){G.showLast=IDS.find(s=>G.P[0].h[s].length>G.prevH[s].length)||null;G.showAt=Date.now()}
   G.prevH=G.P[0].h;
+  if(G.coop&&G.prevOppH&&cnt(G.P[1].h)>cnt(G.prevOppH))followPartner(IDS.find(s=>G.P[1].h[s].length>G.prevOppH[s].length));
+  G.prevOppH=G.P[1].h;
   stopClock();if(v.left!=null&&timer){left=+v.left;const p=cur();tick=setInterval(()=>{if(left>0)left--;if(bank)p.bank=left;showClock()},1000)}
   if(v.msg){$("msg").classList.remove("bad");$("msg").textContent=String(v.msg)}
   render();
