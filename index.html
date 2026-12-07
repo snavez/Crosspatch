@@ -63,6 +63,7 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 .msg{min-height:21px;font-size:14px;line-height:1.5;color:var(--mute);text-align:center;margin:0;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msg strong{color:var(--ink)}
 .msg.bad{color:var(--bad);font-weight:700}
+body.counting #tools{visibility:hidden}  /* no header buttons during the 3-2-1 countdown */
 </style>
 <header><h1>Crosspatch</h1><span class="hb" id="tools">
 <button class="ghost" id="giveBtn" hidden>Reveal</button>
@@ -386,6 +387,7 @@ function showReady(){
     <p><b>${esc(G.P[G.turn].name)}</b> goes first.</p>
     ${mode==="pass"?"":`<ul class="terms">${[me,opp].map((p,i)=>`<li>${esc(p.name)}: ${G.ready[i===0?viewer():viewer()^1]?"ready ✓":"not yet…"}</li>`).join("")}</ul>`}`;
   const btn=$("readyBtn");btn.hidden=!!c||G.ready[viewer()];
+  document.body.classList.toggle("counting",!!c);
   closeAll();$("ready").classList.add("show");
 }
 function imReady(){
@@ -480,6 +482,7 @@ function delLetter(){const a=G.arr,last=()=>{for(let i=4;i>=0;i--)if(a[i])return
 
 // ---------- render ----------
 function render(){guardBack();
+  document.body.classList.toggle("counting",!!(G&&G.phase==="ready"&&G.count));
   if(!G)return;
   const v=G.P[viewer()];
   if(G.solved[G.sel]!==undefined){const f=IDS.find(s=>G.solved[s]===undefined);if(f&&f!==G.sel){G.sel=f;clr()}}
