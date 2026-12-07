@@ -65,7 +65,8 @@ export class Room {
     const bye = m => { this.tx(sock, m); try { sock.close(1000, "done"); } catch (e) {} };
     if (mode === "peek") {
       if (!st) return bye({ t: "info", status: "none" });
-      return bye({ t: "info", status: st.phase === "lobby" ? (this.now() > st.exp ? "expired" : "open") : st.phase === "expired" ? "expired" : "busy", host: st.seats[0].name, settings: st.settings });
+      // you: which seat the asker already holds (-1 if none), so a returning player rejoins instead of being invited to their own game
+      return bye({ t: "info", you: tok ? st.seats.findIndex(x => x && x.token === tok) : -1, status: st.phase === "lobby" ? (this.now() > st.exp ? "expired" : "open") : st.phase === "expired" ? "expired" : "busy", host: st.seats[0].name, settings: st.settings });
     }
     if (mode === "decline") {
       if (st && st.phase === "lobby") { st.declined.push(clean(p.name) || "Your opponent"); this.save(); this.broadcast(); }
@@ -73,9 +74,11 @@ export class Room {
     }
     if (!tok) return bye({ t: "error", why: "no token" });
     if (mode === "create") {
-      if (st && st.phase !== "expired" && !(st.phase === "over" && this.now() - st.touched > 3600e3) && st.seats[0].token !== tok) return bye({ t: "taken" });
-      if (!st || st.seats[0].token !== tok) {
-        this.st = { code: clean(p.code, 4), created: this.now(), touched: this.now(), exp: this.now() + INVITE_MS, phase: "lobby",
+      // a finished game's room can be reused by either of its players (Discord games keep one room per call)
+      const mine = st && st.seats.some(x => x && x.token === tok);
+      if (st && st.phase !== "expired" && !(st.phase === "over" && (mine || this.now() - st.touched > 3600e3)) && st.seats[0].token !== tok) return bye({ t: "taken" });
+      if (!st || st.seats[0].token !== tok || st.phase === "over" || st.phase === "expired") {
+        this.st = { code: clean(p.code, 93), created: this.now(), touched: this.now(), exp: this.now() + INVITE_MS, phase: "lobby",
           settings: parseSettings(p.s), seats: [{ token: tok, name: clean(p.name) || "Someone" }, null], declined: [], game: null, gid: 0 };
       }
       attach({ seat: 0 }); this.save(); this.broadcast(); return;

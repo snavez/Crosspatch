@@ -34,3 +34,7 @@ After any change to the files in `src`, run `npx wrangler deploy` again from thi
 - `src/words.js`: answer words and the spelling dictionary.
 - `wrangler.jsonc`: Cloudflare settings.
 - `test/room.test.mjs`: run `node test/room.test.mjs` to check the rules still work.
+
+## Discord
+
+The server also signs players in for the Discord version (see `../DISCORD.md`). It needs two secrets, set once with `npx wrangler secret put DISCORD_CLIENT_ID` and `npx wrangler secret put DISCORD_CLIENT_SECRET`, then `npx wrangler deploy`. Without them everything else still works; only Discord sign-in is off.

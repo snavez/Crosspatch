@@ -22,6 +22,7 @@ When your partner guesses a word without solving it, your view jumps to that wor
 - **Online:** invite someone with a link (Signal, SMS, email…). They see who's challenging them and the game settings, then choose "I accept!" or "Not on your nelly!".
 - **Easy / hard bot:** play against the computer. The bot only uses the shared board and its own feedback.
 - **Pass & play:** two people, one phone.
+- **In Discord:** Crosspatch also runs as a Discord Activity inside a voice call or DM. Everyone in the Activity shares one game: the first person starts it, the next one in accepts, and players sign in with Discord (no codes or links). Set-up steps are in `DISCORD.md`.
 
 ## Settings
 
@@ -32,6 +33,8 @@ When your partner guesses a word without solving it, your view jumps to that wor
 
 - `index.html`: the whole game in one self-contained page, served by GitHub Pages. Bots and pass & play run entirely in the browser.
 - `server/`: a small Cloudflare Worker with one Durable Object per game. For online games it's the referee: it holds the secret words, scores guesses, runs the clocks, and sends each player only what they're allowed to see. Phones connect by WebSocket and reconnect automatically after switching apps or sleeping. See `server/README.md` to deploy.
+- `discord-sdk.js`: Discord's Embedded App SDK, bundled into one file (Discord blocks outside addresses, so it can't come from a CDN). Only loaded inside Discord.
+- `fonts/`: Libre Franklin, served from this site for the same reason.
 - Words: about 2,000 common answer words (no plurals or -ed forms), with guesses checked against the SCOWL spell-checker word lists (UK and US).
 
 ## Updating
