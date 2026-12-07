@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crosspatch: pretend Discord call</title>
+<style>
+body{margin:0;font:15px/1.4 system-ui,sans-serif;background:#2b2d31;color:#f2f3f5}
+header{padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#1e1f22}
+header b{font-size:17px}header p{margin:0;flex:1 1 320px;color:#b5bac1;font-size:13px}
+button{font:inherit;font-weight:700;border:0;border-radius:6px;padding:8px 14px;background:#5865f2;color:#fff;cursor:pointer}button:disabled{opacity:.4;cursor:default}
+#seats{display:flex;flex-wrap:wrap;gap:14px;padding:14px;justify-content:center}
+.seat{display:flex;flex-direction:column;gap:4px;align-items:center}.seat span{font-weight:700;color:#b5bac1}
+iframe{width:380px;height:760px;border:0;border-radius:14px;background:#fff}
+#srv{display:none}
+</style></head><body>
+<header><b>Pretend Discord call</b>
+<p>Each phone below is a different player, all in one browser, with the real game rules running in this page (no Discord, no server). Ana opens Crosspatch first and starts a game; then let the others in, take turns in each phone, and Ana taps Start.</p>
+<button id="add">Let Ben in</button></header>
+<div id="seats"></div>
+<iframe id="srv" src="server/test/harness.html"></iframe>
+<script>
+const names=["Ana","Ben","Cat","Dev","Eli"],seats=document.getElementById("seats"),add=document.getElementById("add");
+let n=0;
+function join(){
+  const nm=names[n++],w=document.createElement("div");w.className="seat";
+  w.innerHTML=`<span>${nm}'s screen</span><iframe src="index.html?loop&dc=${nm}"></iframe>`;seats.appendChild(w);
+  add.textContent=n<names.length?`Let ${names[n]} in`:"Call is full (5)";add.disabled=n>=names.length;
+}
+add.onclick=join;
+// the game page needs the pretend server running before Ana's screen opens
+const srv=document.getElementById("srv");srv.onload=()=>{const t=setInterval(()=>{if(srv.contentWindow.ready){clearInterval(t);join()}},100)};
+</script></body></html>

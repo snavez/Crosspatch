@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><body>test server<script type="module">
 // Runs the real room.js in a browser tab and talks to game pages over a BroadcastChannel (test only).
-import { Room } from "./src/room.js";
+import { Room } from "../src/room.js";
 const bc = new BroadcastChannel("xw-srv"), rooms = {}, socks = {};
 function roomFor(code) {
   if (rooms[code]) return rooms[code];
