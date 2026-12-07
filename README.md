@@ -15,7 +15,7 @@ A head-to-head word duel on a crossword grid. Two players race to crack five hid
 
 Instead of racing, the two of you work together to clear the whole board from one shared pool of turns: 16 on Normal (where you also see each other's guesses), 12 on Challenging and 10 on Insane (where you only see each other's teals). The pool is always even, so each player gets the same number of turns. Clearing it in 5 would be a perfect game.
 
-On Normal, when your partner guesses a word without solving it, your view jumps to that word so you can see their result, unless your typing row is already full. Anything you had half-typed is kept for when you switch back.
+When your partner guesses a word without solving it, your view jumps to that word so you can see their result, unless your typing row is already full. Anything you had half-typed is kept for when you switch back. (Online, this works on Normal only: on Challenging and Insane the server doesn't say which word your partner guessed.)
 
 ## Ways to play
 
