@@ -22,7 +22,7 @@ When your partner guesses a word without solving it, your view jumps to that wor
 - **Online:** invite someone with a link (Signal, SMS, email…). They see who's challenging them and the game settings, then choose "I accept!" or "Not on your nelly!".
 - **Easy / hard bot:** play against the computer. The bot only uses the shared board and its own feedback.
 - **Pass & play:** two people, one phone.
-- **In Discord:** Crosspatch also runs as a Discord Activity inside a voice call or DM. Everyone in the Activity shares one game: the first person starts it, the next one in accepts, and players sign in with Discord (no codes or links). Set-up steps are in `DISCORD.md`.
+- **In Discord:** Crosspatch also runs as a Discord Activity in any Discord chat, DM or call. Everyone in the Activity shares one game: the first person starts it, the next one in accepts, and players sign in with Discord (no codes or links). Set-up steps are in `DISCORD.md`.
 
 ## Settings
 
