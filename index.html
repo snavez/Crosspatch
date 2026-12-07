@@ -361,7 +361,7 @@ function applyGame(){spell=S.spell;bank=S.timer==="bank";timer=bank?1:+S.timer;m
 const MULTIWIN="First to three words wins. With three or more players, you win once nobody can catch you; if the board fills first, most words wins, and a tie goes to whoever uncovered the most teals.";
 const TIMES={"0":"Off","60":"60 s a turn","20":"20 s a turn",bank:"Chess blitz style (3 minutes each for the whole game)"};
 const DIFFS={normal:"Normal",challenging:"Challenging (each result shows for 6 seconds, then it's gone)",insane:"Insane (challenging, and teals vanish from the board 30 seconds after they're found, unless their word is solved)"};
-function describe(s){return [s.mode==="coop"?(DISCORD?`Mode: Co-op (${[2,3,4,5].map(n=>coopTurns(s.diff,n)).join(" / ")} turns for 2 / 3 / 4 / 5 players)`:`Mode: Co-op (${COOP_TURNS[s.diff]||16} turns between you)`):"Mode: Battle",`Spelling: ${s.spell==="us"?"US":"UK"}`,`Timed game: ${TIMES[s.timer]||TIMES["0"]}`,`Difficulty: ${DIFFS[s.diff]||DIFFS.normal}`]}
+function describe(s){return [s.mode==="coop"?(MULTI?`Mode: Co-op (${[2,3,4,5].map(n=>coopTurns(s.diff,n)).join(" / ")} turns for 2 / 3 / 4 / 5 players)`:`Mode: Co-op (${COOP_TURNS[s.diff]||16} turns between you)`):"Mode: Battle",`Spelling: ${s.spell==="us"?"US":"UK"}`,`Timed game: ${TIMES[s.timer]||TIMES["0"]}`,`Difficulty: ${DIFFS[s.diff]||DIFFS.normal}`]}
 function themeApply(){const r=document.documentElement;if(ME.theme==="auto")r.removeAttribute("data-theme");else r.dataset.theme=ME.theme}
 themeApply();
 
@@ -741,6 +741,8 @@ const BASE=DISCORD?location.origin+"/api":SERVER;
 let DC=null; // once signed in to Discord: {sdk, room, token, name}; room is shared by everyone in this Activity
 const CODECH="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const LOOP=/[?&]loop/.test(location.search);
+// Discord look and rules: inside Discord, or a test/mock page pretending to be a Discord call (?loop&dc=Name)
+const MULTI=DISCORD||(LOOP&&/[?&]dc=/.test(location.search));
 const INVITE_MIN=15;
 let seated=false; // in a Discord lobby, sitting in someone else's game until they start it
 let ws=null,wsWant=false,retryT=null,retries=0,lastMsg=0,beat=null,netCode="",myToken="",lastMv=-1,hosting=false,waitTick=null;
@@ -958,7 +960,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){clearInte
 function segSet(id,v){[...$(id).children].forEach(x=>x.classList.toggle("on",x.dataset.v===String(v)))}
 const seg=(id,fn)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b||$(id).classList.contains("off"))return;segSet(id,b.dataset.v);fn(b.dataset.v)});
 function syncSettings(){
-  segSet("modeSet",S.mode||"battle");$("modeNote").textContent=S.mode==="coop"?"Work together to clear the whole board before your turns run out. Harder difficulties give you fewer turns.":DISCORD?MULTIWIN:"First to solve three words wins.";
+  segSet("modeSet",S.mode||"battle");$("modeNote").textContent=S.mode==="coop"?"Work together to clear the whole board before your turns run out. Harder difficulties give you fewer turns.":MULTI?MULTIWIN:"First to solve three words wins.";
   segSet("spellSeg",S.spell);segSet("timeSeg",S.timer);segSet("diffSeg",S.diff);segSet("startSeg",S.starter);
   segSet("lockSeg",ME.lock?1:0);segSet("themeSeg",ME.theme);segSet("buzzSeg",ME.buzz?1:0);
   $("timeNote").textContent={"0":"Take as long as you like over each guess.","60":"60 seconds for each guess. Run out and you lose that turn.","20":"20 seconds for each guess. Run out and you lose that turn.",bank:"Chess clock: 3 minutes each for the whole game, running only on your own turn. Hit zero and you lose, even if you're ahead."}[S.timer]||"";
@@ -967,7 +969,7 @@ function syncSettings(){
   ["spellSeg","timeSeg","diffSeg"].forEach(id=>$(id).classList.toggle("off",guest));
   $("startSeg").classList.toggle("off",NET==="srv");
   $("gameNote").textContent=proposing?(G&&G.P.length>2?`Choose your settings, and tap "Done" to use them for the next game.`:`Choose your settings, and tap "Done" to send them to your opponent for approval.`):guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
-  $("introP").textContent=DISCORD&&S.mode!=="coop"?"Five hidden words, crossword-style, for 2 to 5 players. Teals are shared; everything else is yours alone. "+MULTIWIN:S.mode==="coop"?`Five hidden words, crossword-style. Co-op: clear the whole board together in ${COOP_TURNS[S.diff]||16} turns.`:"Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.";
+  $("introP").textContent=MULTI&&S.mode!=="coop"?"Five hidden words, crossword-style, for 2 to 5 players. Teals are shared; everything else is yours alone. "+MULTIWIN:S.mode==="coop"?`Five hidden words, crossword-style. Co-op: clear the whole board together in ${COOP_TURNS[S.diff]||16} turns.`:"Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.";
   $("oppLab").textContent=S.mode==="coop"?"Partner":"Opponent";
   $("sumTxt").textContent=[S.mode==="coop"?"Co-op":"Battle",S.spell==="us"?"US":"UK",S.timer==="0"?"No timer":S.timer==="bank"?"Blitz":S.timer+" s turns",{normal:"Normal",challenging:"Challenging",insane:"Insane"}[S.diff],S.starter==0?"You start":"They start"].join(" · ");
 }
@@ -991,24 +993,24 @@ $("setDone").onclick=()=>{
 seg("modeSeg",v=>{mode=v;store.set("xwdl-mode",v);syncSetup()});
 seg("netSeg",v=>{net=v;syncSetup()});
 function syncSetup(){
-  if(DISCORD&&mode==="pass")mode="easy"; // pass & play makes no sense inside Discord: everyone has their own screen
+  if(MULTI&&mode==="pass")mode="easy"; // pass & play makes no sense inside Discord: everyone has their own screen
   segSet("modeSeg",mode);
   const on=mode==="online",j=on&&net==="join";
   $("n2wrap").hidden=mode!=="pass";$("netWrap").hidden=!on;$("codeWrap").hidden=!j;$("sumBox").hidden=j;
   $("startBtn").textContent=!on?"Start":j?"Join":"Create game & invite";
-  if(DISCORD){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="Invite someone";ob.hidden=!DC;document.querySelector('#modeSeg [data-v="pass"]').hidden=true;if(on)$("startBtn").textContent="Start game & invite"}
+  if(MULTI){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="Invite someone";ob.hidden=!DC;document.querySelector('#modeSeg [data-v="pass"]').hidden=true;if(on)$("startBtn").textContent="Start game & invite"}
   syncSettings();
 }
 function showSetup(){closeAll();$("end").classList.remove("show");resumeOffers();syncSetup();$("setup").classList.add("show")}
 function resumeOffers(){
   const g=store.get("xwdl-net",null);let html="";
-  if(liveSaved(g)&&!DISCORD)html=`<div class="resume"><p>You have an online game in progress (code ${esc(g.code)})</p><button class="go me" id="resG">Rejoin</button><button class="ghost" id="resX" style="width:100%;margin-top:6px;min-height:38px">Forget it</button></div>`;
+  if(liveSaved(g)&&!MULTI)html=`<div class="resume"><p>You have an online game in progress (code ${esc(g.code)})</p><button class="go me" id="resG">Rejoin</button><button class="ghost" id="resX" style="width:100%;margin-top:6px;min-height:38px">Forget it</button></div>`;
   $("resumeBox").innerHTML=html;
   if($("resX"))$("resX").onclick=forgetSaved;
   if($("resG"))$("resG").onclick=()=>{mode="online";joinGame(g.code)};
 }
 $("startBtn").onclick=()=>{
-  if(DISCORD&&mode==="online"&&!DC)mode="easy";
+  if(MULTI&&mode==="online"&&!DC)mode="easy";
   try{store.set("xwdl-name",$("n1").value.trim())}catch(e){}
   if(mode!=="online"){netClose();applyGame();return start()}
   if(net==="host"||DC)hostGame();else joinGame();
@@ -1054,7 +1056,6 @@ function showInvite(c,from,g){
 }
 
 // ================= tutorial =================
-const MULTI=DISCORD||(LOOP&&/[?&]dc=/.test(location.search)); // Discord games take up to 5 players (and tests pretending to be Discord)
 const TUT=[
  {t:"The grid",p:"Five hidden words cross each other: three across and two down. Tap a square to pick which word you're guessing. Try it.",d:demoGrid},
  {t:"Make a guess",p:"Type any real 5-letter word for the word you picked. Teal (bold edge) is the right letter in the right spot, orange (dashed edge) is in the word somewhere else, dark (faint edge) isn't in it.",d:demoGuess},
