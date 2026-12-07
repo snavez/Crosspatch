@@ -943,11 +943,12 @@ $("setDone").onclick=()=>{
 seg("modeSeg",v=>{mode=v;store.set("xwdl-mode",v);syncSetup()});
 seg("netSeg",v=>{net=v;syncSetup()});
 function syncSetup(){
+  if(DISCORD&&mode==="pass")mode="easy"; // pass & play makes no sense inside Discord: everyone has their own screen
   segSet("modeSeg",mode);
   const on=mode==="online",j=on&&net==="join";
   $("n2wrap").hidden=mode!=="pass";$("netWrap").hidden=!on;$("codeWrap").hidden=!j;$("sumBox").hidden=j;
   $("startBtn").textContent=!on?"Start":j?"Join":"Create game & invite";
-  if(DISCORD){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="This chat";ob.hidden=!DC;if(on)$("startBtn").textContent="Start a game here"}
+  if(DISCORD){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="Invite someone";ob.hidden=!DC;document.querySelector('#modeSeg [data-v="pass"]').hidden=true;if(on)$("startBtn").textContent="Start game & invite"}
   syncSettings();
 }
 function showSetup(){closeAll();$("end").classList.remove("show");resumeOffers();syncSetup();$("setup").classList.add("show")}
