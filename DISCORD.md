@@ -6,7 +6,7 @@ Crosspatch runs as a Discord **Activity**: the same game page, opened inside any
 - Everyone in one Activity shares one game room, for **2 to 5 players**. The first person to start a game is the host. Anyone else who opens Crosspatch there sees the invitation and joins. The host taps **Start** once at least two are in (it starts by itself when all 5 seats fill). Anyone who arrives after the start can play a bot meanwhile.
 - After a game, any player can start the next one in the same chat.
 - Games with 3 or more players (Discord only: invite-link games on the website stay two-player):
-  - Turns go round the table. You're always blue on your own screen; everyone else keeps one colour all game (red, green, purple, gold, rose, in seat order).
+  - Turns go round the table. You're always blue on your own screen; everyone else keeps one colour all game (red, green, plum, gold, rose, in seat order).
   - **Battle:** you win once nobody can catch you (with two players that's the usual first to three). If the board fills first, most words wins; a tie goes to whoever uncovered the most teals, and if that's level too, it's a shared win.
   - **Co-op:** the shared turn pool splits evenly: Normal 16 / 15 / 16 / 15, Challenging 12 / 12 / 12 / 10, Insane 10 / 9 / 8 / 10 turns for 2 / 3 / 4 / 5 players.
   - Blitz: running out of time puts you out of the game, and the others play on.
