@@ -121,7 +121,16 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 .k.wait{opacity:.45}
 @media (max-height:700px){.k{--kh:42px}#input .t{height:34px}.turnbar{min-height:32px;font-size:14px}.turnbar.mine{font-size:16px}}
 @media (max-height:620px){.k{--kh:36px;font-size:14px}#hist{max-height:27px}#input .t{height:30px;font-size:17px}h1{font-size:18px}.ghost{min-height:30px}.icon{width:30px}.pl{font-size:13px}.pl b{font-size:17px}.turnbar{min-height:28px;margin:3px 0 1px}.priv h2{display:none}.msg{font-size:12px;min-height:18px}}
-@media (max-height:540px){.k{--kh:32px}#hist{display:none}}
+@media (max-height:540px){.k{--kh:32px}#hist{max-height:22px}#hist .row{margin-bottom:2px}#hist .t{height:19px;font-size:11px}}
+/* wide but short screens (Discord on a computer, landscape tablets): grid on the left; guesses, typing row and keyboard on the right */
+@media (max-height:700px) and (min-width:760px) and (min-aspect-ratio:4/3){
+  .app{max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:20px}
+  header,.score,.turnbar,.msg{grid-column:1/-1}
+  .stage{grid-column:1;grid-row:5/7;min-height:0}
+  .priv{grid-column:2;grid-row:5;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end;min-height:0;max-width:420px}
+  #hist{max-height:none;flex:0 1 auto;min-height:0}#hist .t{height:28px;font-size:14px}#hist .row{margin-bottom:4px}
+  .kb{grid-column:2;grid-row:6;margin-bottom:4px}
+}
 @media (min-height:820px) and (min-width:700px){#hist{max-height:min(34vh,340px)}#hist .t,#input .t{height:38px;font-size:18px}}
 </style>
 <div class="kb" id="kb"></div>
