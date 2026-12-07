@@ -50,6 +50,12 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 #hist .row.tag{position:relative;padding-left:10px}#hist .row.tag::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:5px;border-radius:3px;background:var(--c)}
 .pl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
 .dbar .pl{font-size:13px;padding:1px 8px}
+/* 3 to 5 players (Discord): a row of compact chips, name over words and teals */
+.score.many{display:flex;gap:4px}.score.many .goal{flex:none;padding:0 4px}
+.score.many .pl{flex:1 1 0;min-width:0;flex-direction:column;align-items:stretch;padding:1px 6px;font-size:12px;line-height:1.15}
+.score.many .pl>span:first-child{display:block}.score.many .pl .ln{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.score.many .pl b{font-size:17px}.score.many .pl .clock{font-size:11px}.pl.out{text-decoration:line-through;opacity:.35}
+.tl{font-size:11px;font-weight:800;color:var(--mute);display:inline-flex;align-items:center;gap:2px}.tl i{width:8px;height:8px;background:var(--g);border-radius:2px;display:inline-block}
 .pl .clock{font-size:13px;color:var(--mute)}
 .turnbar{flex:none;display:flex;justify-content:center;align-items:center;gap:10px;min-height:36px;border-radius:10px;margin:5px 0 2px;font-weight:900;font-size:15px;background:var(--key);color:var(--mute);transition:background .25s,color .25s}
 .turnbar.mine{background:var(--me);color:#fff;font-size:18px;letter-spacing:.03em}
@@ -347,10 +353,15 @@ if(!S.diff)S.diff=S.memory?"challenging":"normal";
 let spell="uk",timer=0,bank=false,memory=false,fade=false,starter=1,coop=false;
 // co-op: the team shares this many turns (even, so each player gets the same number)
 const COOP_TURNS={normal:16,challenging:12,insane:10};
+// with more than two (Discord), the pool is rounded down to a whole number of turns each, so the team total stays about the same
+const coopTurns=(d,n)=>{const b=COOP_TURNS[d]||16;return n<=2?b:Math.max(2,Math.floor(b/n))*n};
+// 3 to 5 players: you are always blue on your own screen; everyone else keeps one colour (by seat) on every screen
+const SEATC=["#c9304a","#7d5ce0","#c2378f","#9a6a3a","#5f7f1a"];
 function applyGame(){spell=S.spell;bank=S.timer==="bank";timer=bank?1:+S.timer;memory=S.diff!=="normal";fade=S.diff==="insane";starter=+S.starter;coop=S.mode==="coop"}
+const MULTIWIN="First to three words wins. With three or more players, you win once nobody can catch you; if the board fills first, most words wins, and a tie goes to whoever uncovered the most teals.";
 const TIMES={"0":"Off","60":"60 s a turn","20":"20 s a turn",bank:"Chess blitz style (3 minutes each for the whole game)"};
 const DIFFS={normal:"Normal",challenging:"Challenging (each result shows for 6 seconds, then it's gone)",insane:"Insane (challenging, and teals vanish from the board 30 seconds after they're found, unless their word is solved)"};
-function describe(s){return [s.mode==="coop"?`Mode: Co-op (${COOP_TURNS[s.diff]||16} turns between you)`:"Mode: Battle",`Spelling: ${s.spell==="us"?"US":"UK"}`,`Timed game: ${TIMES[s.timer]||TIMES["0"]}`,`Difficulty: ${DIFFS[s.diff]||DIFFS.normal}`]}
+function describe(s){return [s.mode==="coop"?(DISCORD?`Mode: Co-op (${[2,3,4,5].map(n=>coopTurns(s.diff,n)).join(" / ")} turns for 2 / 3 / 4 / 5 players)`:`Mode: Co-op (${COOP_TURNS[s.diff]||16} turns between you)`):"Mode: Battle",`Spelling: ${s.spell==="us"?"US":"UK"}`,`Timed game: ${TIMES[s.timer]||TIMES["0"]}`,`Difficulty: ${DIFFS[s.diff]||DIFFS.normal}`]}
 function themeApply(){const r=document.documentElement;if(ME.theme==="auto")r.removeAttribute("data-theme");else r.dataset.theme=ME.theme}
 themeApply();
 
@@ -381,11 +392,11 @@ function begin(fresh){
 // timed games: both players say they're ready, then 3-2-1
 function showReady(){
   if(!G)return;
-  const me=G.P[viewer()],opp=G.P[viewer()^1],c=G.count||0;
+  const c=G.count||0,many=G.P.length>2,list=many?G.P.map((p,i)=>[p,i]):[[G.P[viewer()],viewer()],[G.P[viewer()^1],viewer()^1]];
   $("readyT").textContent=c?String(c):"Ready?";$("readyT").classList.toggle("bigcount",!!c);
-  $("readyB").innerHTML=c?`<p>Game starts in…</p>`:`<p>This is a timed game: ${esc(TIMES[bank?"bank":String(timer)]||"")}. The clock starts as soon as you're both ready.</p>
+  $("readyB").innerHTML=c?`<p>Game starts in…</p>`:`<p>This is a timed game: ${esc(TIMES[bank?"bank":String(timer)]||"")}. The clock starts as soon as ${many?"everyone's":"you're both"} ready.</p>
     <p><b>${esc(G.P[G.turn].name)}</b> goes first.</p>
-    ${mode==="pass"?"":`<ul class="terms">${[me,opp].map((p,i)=>`<li>${esc(p.name)}: ${G.ready[i===0?viewer():viewer()^1]?"ready ✓":"not yet…"}</li>`).join("")}</ul>`}`;
+    ${mode==="pass"?"":`<ul class="terms">${list.map(([p,i])=>`<li>${esc(p.name)}: ${G.ready[i]?"ready ✓":"not yet…"}</li>`).join("")}</ul>`}`;
   const btn=$("readyBtn");btn.hidden=!!c||G.ready[viewer()];
   document.body.classList.toggle("counting",!!c);
   closeAll();$("ready").classList.add("show");
@@ -489,9 +500,12 @@ function render(){guardBack();
   reconcile();
   // scores
   const pill=(p,i)=>`<div class="pl ${i===G.turn&&(G.phase==="play"||G.phase==="bonus")?"on":""} ${!G.coop&&G.winner===i&&G.phase!=="bonus"?"champ":""}" id="pl${i}" style="--c:${p.c}"><span><span class="nm">${esc(p.name)}</span>${G.coop?"":`<span class="pips">${[0,1,2].map(n=>`<i class="${p.pts>n?"on":""}"></i>`).join("")}</span>`}${bank&&!p.bot&&i!==G.turn?`<span class="clock">${fmt(Math.max(0,p.bank))}</span>`:""}</span>${G.coop?"":`<b>${p.pts}</b>`}</div>`;
-  $("score").innerHTML=pill(G.P[0],0)+(G.coop?`<div class="goal${G.turns<=4&&G.phase==="play"?" low":""}" id="goal" title="Turns the team has left">Turns left<b>${Math.max(0,G.turns)}</b></div>`:`<div class="goal" id="goal" title="First to solve three words wins">First to<b>3</b></div>`)+pill(G.P[1],1);
-  // turn bar
-  const tb=$("turnbar"),mine=myTurn()||(G.turn===viewer()&&mode!=="pass"&&!cur().bot&&!cur().remote&&G.phase!=="over"&&!G.away);
+  const many=G.P.length>2;$("score").className="score"+(many?" many":"");
+  if(many)$("score").innerHTML=(G.coop?`<div class="goal${G.turns<=4&&G.phase==="play"?" low":""}" id="goal" title="Turns the team has left">Turns<b>${Math.max(0,G.turns)}</b></div>`:"")+G.P.map(chip).join("");
+  else $("score").innerHTML=pill(G.P[0],0)+(G.coop?`<div class="goal${G.turns<=4&&G.phase==="play"?" low":""}" id="goal" title="Turns the team has left">Turns left<b>${Math.max(0,G.turns)}</b></div>`:`<div class="goal" id="goal" title="First to solve three words wins">First to<b>3</b></div>`)+pill(G.P[1],1);
+  // turn bar: with 3 or more, it (and the board's outline) takes the colour of whoever's turn it is
+  const tb=$("turnbar"),oc=many&&G.turn!==0&&cur()?cur().c:"";for(const e of [tb,$("board"),$("flash")])oc?e.style.setProperty("--opp",oc):e.style.removeProperty("--opp");
+  const tbx=$("turnbar"),mine=myTurn()||(G.turn===viewer()&&mode!=="pass"&&!cur().bot&&!cur().remote&&G.phase!=="over"&&!G.away);
   let label;
   if(G.phase==="over")label="Game over";
   else if(G.phase==="won")label=`${esc(G.P[G.winner].name)} wins!`;
@@ -499,10 +513,10 @@ function render(){guardBack();
   else if(G.away)label="Reconnecting…";
   else if(mode==="pass")label=`${esc(cur().name)}'s turn`;
   else if(G.turn===viewer())label="Your turn";
-  else label=G.oppAway?`${esc(cur().name)} has stepped away…`:`${esc(cur().name)} is ${cur().bot?"thinking":"guessing"}…`;
+  else label=(G.oppAway?`${esc(cur().name)} has stepped away…`:`${esc(cur().name)} is ${cur().bot?"thinking":"guessing"}…`)+(many?upNext():"");
   const live=(G.phase==="play"||G.phase==="bonus")&&!G.away,tone=!live?"":mode==="pass"?(G.turn===0?"mine":"opp"):mine?"mine":"opp";
-  tb.className="turnbar "+tone+(G.phase==="won"?" won":"");tb.style.setProperty("--c",G.winner!=null&&G.P[G.winner]?G.P[G.winner].c:"");
-  tb.innerHTML=`<span>${label}</span>${timer&&!cur().bot&&G.phase==="play"?'<span class="clock" id="clk"></span>':""}`;
+  tbx.className="turnbar "+tone+(G.phase==="won"?" won":"");tbx.style.setProperty("--c",G.winner!=null&&G.P[G.winner]?G.P[G.winner].c:"");
+  tbx.innerHTML=`<span>${label}</span>${timer&&!cur().bot&&G.phase==="play"?'<span class="clock" id="clk"></span>':""}`;
   $("board").classList.toggle("mine",tone==="mine");$("board").classList.toggle("opp",tone==="opp");
   // board
   const sc=SLOTS[G.sel],V=seen();let h="";
@@ -530,16 +544,23 @@ function render(){guardBack();
   maybeClock();
   turnCue();
 }
+// one player's chip in a 3-to-5 player game: name, then words won and teals uncovered (the tiebreak)
+function chip(p,i){const live=G.phase==="play"||G.phase==="bonus",champ=!G.coop&&(G.winner===i||(G.shared||[]).includes(i))&&G.phase!=="bonus";
+  return `<div class="pl ${i===G.turn&&live?"on":""} ${champ?"champ":""} ${p.out?"out":""}" id="pl${i}" style="--c:${p.c}" title="${esc(p.name)}${i===0?" (you)":""}"><span class="nm">${esc(p.name)}</span>
+    <span class="ln">${G.coop?"":`<b>${p.pts}</b>`}<span class="tl" title="Teals uncovered"><i></i>${p.teals||0}</span>${bank&&i!==G.turn?`<span class="clock">${fmt(Math.max(0,p.bank))}</span>`:""}</span></div>`}
+// "you're next" / "you're up in 3" while someone else guesses
+function upNext(){const n=G.P.length;let k=0;for(let i=1;i<=n;i++){const t=(G.turn+i)%n;if(G.P[t].out)continue;k++;if(t===0)break}
+  return G.P[0].out||G.turn===0?"":` · you're ${k===1?"next":"up in "+k}`}
 function lab(s){return `<button class="lab ${s===G.sel?"sel":""} ${G.solved[s]!==undefined?"done":""}" data-s="${s}">${s}</button>`}
 
 // big, unmissable cue when the turn comes to you
 function flash(t,opp){const f=$("flash");f.textContent=t;f.classList.toggle("opp",!!opp);f.classList.add("show");clearTimeout(flash.t);flash.t=setTimeout(()=>f.classList.remove("show"),900)}
 function turnCue(){
   if(!G||G.phase!=="play"&&G.phase!=="bonus")return;
-  const key=G.gid+":"+G.turn+":"+IDS.reduce((n,s)=>n+G.P[0].h[s].length+G.P[1].h[s].length,0);
+  const key=G.gid+":"+G.turn+":"+IDS.reduce((n,s)=>n+G.P.reduce((m,p)=>m+(p.h[s]||[]).length,0),0);
   if(key===lastTurnKey)return;const first=!lastTurnKey;lastTurnKey=key;
   if(mode==="pass")return;
-  if(G.turn===viewer()&&!G.away){flash("Your turn");if(!first)alertMe("Your turn!",`${cur()===G.P[0]?G.P[1].name:G.P[0].name} has played. Your move.`);if(ME.buzz&&!first&&navigator.vibrate)try{navigator.vibrate(120)}catch(e){}}
+  if(G.turn===viewer()&&!G.away){flash("Your turn");if(!first)alertMe("Your turn!",`${G.P.length>2?([...G.P].reverse().find(p=>p!==G.P[0]&&!p.out)||{}).name:cur()===G.P[0]?G.P[1].name:G.P[0].name} has played. Your move.`);if(ME.buzz&&!first&&navigator.vibrate)try{navigator.vibrate(120)}catch(e){}}
 }
 
 // ---------- input ----------
@@ -626,7 +647,7 @@ function botMove(){
 }
 
 // ---------- end of game ----------
-function tags(){const a=G.P.map(p=>String(p.name||"?").trim()),n=a[0][0]&&a[1][0]&&a[0][0].toLowerCase()===a[1][0].toLowerCase()?2:1;return a.map(x=>esc(x.slice(0,n)||"?"))}
+function tags(){const a=G.P.map(p=>String(p.name||"?").trim()),f=a.map(x=>(x[0]||"").toLowerCase()),n=f.some((x,i)=>x&&f.indexOf(x)!==i)?2:1;return a.map(x=>esc(x.slice(0,n)||"?"))}
 function showLog(){
   const tg=tags(),you=NET==="srv"||mode!=="pass";
   $("logKey").innerHTML=G.P.map((p,i)=>`<span><i class="who" style="--c:${p.c}">${tg[i]}</i>${esc(p.name)}${i===0&&you?" (you)":""}</span>`).join("");
@@ -641,12 +662,14 @@ function ansAt(r,c){for(const sl of slotsAt(r,c)){const i=SLOTS[sl].findIndex(([
 // pixel fireworks: a low-res canvas over the page, bursts around the winner's score panel
 let fwRun=0;
 function fireworks(big){
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches||!G||(G.winner==null&&!G.team))return;
+  const wi=G.winner!=null?G.winner:(G.shared||[])[0];
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches||!G||(wi==null&&!G.team))return;
   let cv=$("fw");if(!cv){cv=document.createElement("canvas");cv.id="fw";document.body.appendChild(cv)}
   const PX=4,W=cv.width=Math.ceil(innerWidth/PX),H=cv.height=Math.ceil(innerHeight/PX),cx=cv.getContext("2d");
   const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim()||"#fff";
-  const pal=[col(G.coop||G.winner===0?"--me":"--opp"),col(G.coop?"--opp":"--me"),col("--g"),col("--y"),"#ffffff","#ffd84a"];
-  const pill=G.coop?$("goal"):$("pl"+G.winner),pr=pill?pill.getBoundingClientRect():{left:innerWidth/2,top:60,width:0,height:0};
+  const cc=c=>/^var\(/.test(c||"")?col(c.slice(4,-1)):c||"#fff";
+  const pal=G.P.length>2&&!G.coop?[cc(G.P[wi].c),col("--me"),col("--g"),col("--y"),"#ffffff","#ffd84a"]:[col(G.coop||wi===0?"--me":"--opp"),col(G.coop?"--opp":"--me"),col("--g"),col("--y"),"#ffffff","#ffd84a"];
+  const pill=G.coop?$("goal"):$("pl"+wi),pr=pill?pill.getBoundingClientRect():{left:innerWidth/2,top:60,width:0,height:0};
   const parts=[],shots=[],t0=performance.now(),run=++fwRun;
   const n=big?14:5;
   for(let i=0;i<n;i++){
@@ -663,7 +686,11 @@ function fireworks(big){
     if(parts.length||shots.length)requestAnimationFrame(frame);else cx.clearRect(0,0,W,H);
   })(t0);
 }
-function title(){if(G.coop)return G.team?`Board cleared with ${G.turns} turn${G.turns===1?"":"s"} to spare!`:G.flag?"Out of time":`Out of turns: ${IDS.filter(s=>G.solved[s]!==undefined).length} of 5 solved`;const w=G.P[G.winner],l=G.P[G.winner^1];return G.flag?`${w.name} wins on time (${w.pts}–${l.pts})`:`${w.name} wins ${w.pts}–${l.pts}`}
+function title(){if(G.coop)return G.team?`Board cleared with ${G.turns} turn${G.turns===1?"":"s"} to spare!`:G.flag?"Out of time":`Out of turns: ${IDS.filter(s=>G.solved[s]!==undefined).length} of 5 solved`;if(G.P.length>2){const ws=s=>s===1?"":"s";
+    if(G.shared&&G.shared.length){const sp=G.P[G.shared[0]];return `Shared win: ${G.shared.map(i=>G.P[i].name).join(" & ")} (${sp.pts} word${ws(sp.pts)}${G.tb?`, ${sp.teals} teals each`:""})`}
+    const w=G.P[G.winner];if(!w)return "Game over";
+    return G.flag&&G.P.filter(p=>!p.out).length<=1?`${w.name} wins: last one standing`:`${w.name} wins with ${w.pts} word${ws(w.pts)}${G.tb?` (tie broken on teals: ${w.teals})`:""}`}
+  const w=G.P[G.winner],l=G.P[G.winner^1];return G.flag?`${w.name} wins on time (${w.pts}–${l.pts})`:`${w.name} wins ${w.pts}–${l.pts}`}
 function winCard(){
   G.phase="won";if(NET!=="srv")stopClock();busy=true;thinking=false;render();
   const left=IDS.filter(s=>G.solved[s]===undefined).length;
@@ -677,8 +704,8 @@ function endGame(){
   busy=false;thinking=false;$("keepBtn").hidden=true;$("againBtn").textContent="Play again";$("giveBtn").hidden=true;
   const un=IDS.filter(s=>G.solved[s]===undefined).length;
   $("endT").textContent=title();
-  $("endR").textContent=un?`Dashed squares are the letters nobody found.`:`Every word cracked.`;
-  $("logBtn").hidden=false;$("chgBtn").hidden=false;
+  $("endR").textContent=(G.P.length>2&&!G.coop?[...G.P].sort((a,b)=>b.pts-a.pts||(b.teals||0)-(a.teals||0)).map(p=>`${p.name} ${p.pts}`).join(" · ")+". ":"")+(un?`Dashed squares are the letters nobody found.`:`Every word cracked.`);
+  $("logBtn").hidden=false;$("chgBtn").hidden=NET==="srv"&&G.P.length>2&&G.host!==0; // with 3 or more, the host sets up the next game
   $("end").classList.add("over","show");render();showProposal();if(!G.coop||G.team)fireworks(true);
 }
 // ---- changing settings between online games ----
@@ -688,6 +715,7 @@ function changeLines(ns,old){const a=describe(ns),b=old?describe(old):[];return 
 function showProposal(){
   if(!G||NET!=="srv")return;
   const p=G.proposal,a=G.answer,st=$("propStatus"),opp=G.P[1].name;
+  if(G.P.length>2){$("prop").classList.remove("show");const t=a?(a.mine?"New settings saved for the next game.":`${(G.P[G.host]||{}).name||"The host"} changed the settings for the next game.`):"";st.hidden=!t;st.textContent=t;st.className="status";return}
   if(p&&!p.mine&&G.phase==="over"){$("propT").textContent=`${opp} wants to change the settings for your next game. Highlighted lines are what would change.`;$("propList").innerHTML=changeLines(p.s,G.settings);$("prop").classList.add("show")}
   else $("prop").classList.remove("show");
   let t="";
@@ -714,6 +742,7 @@ let DC=null; // once signed in to Discord: {sdk, room, token, name}; room is sha
 const CODECH="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const LOOP=/[?&]loop/.test(location.search);
 const INVITE_MIN=15;
+let seated=false; // in a Discord lobby, sitting in someone else's game until they start it
 let ws=null,wsWant=false,retryT=null,retries=0,lastMsg=0,beat=null,netCode="",myToken="",lastMv=-1,hosting=false,waitTick=null;
 const randTok=()=>Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);
 const settingsStr=()=>[S.spell,S.timer,S.diff[0],S.starter,S.mode==="coop"?"c":"b"].join("-");
@@ -756,15 +785,17 @@ document.addEventListener("visibilitychange",()=>{
   if(!ws||ws.readyState>1){clearTimeout(retryT);rejoin()}else send({t:"hb"});
 });
 function waitCard(t,html){$("waitT").textContent=t;$("waitX").textContent="Cancel";$("waitB").innerHTML=html||"";$("wait").classList.add("show")}
-$("waitX").onclick=()=>{if(hosting)send({t:"cancel"});setTimeout(()=>{netClose();store.del("xwdl-net");showSetup()},150)};
+$("waitX").onclick=()=>{if(hosting)send({t:"cancel"});else if(seated)send({t:"leave"});seated=false;setTimeout(()=>{netClose();store.del("xwdl-net");showSetup()},150)};
 const stopWith=(t,html)=>{wsClose();store.del("xwdl-net");waitCard(t,html)};
 function onSrv(m){
   if(m.t==="hb"||m.t==="ok")return;
-  if(m.t==="lobby"){if(m.phase==="expired")return stopWith("Invite expired",`<p>Nobody accepted within ${INVITE_MIN} minutes. Start a new game to send a fresh invite.</p>`);if(DC&&!hosting)return showInvite(DC.room,m.host,null);return showInviteWait(m)}
-  if(m.t==="view"){const first=!G||G.gid!==m.gid;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
-  if(m.t==="taken"&&DC)return stopWith("Game in progress","<p>Two people here are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>");
+  if(m.t==="lobby"){if(m.phase==="expired")return stopWith(DC&&m.you>0?"Game called off":"Invite expired",DC&&m.you>0?`<p>${esc(m.host||"The host")} didn't start the game. You can start one yourself.</p>`:`<p>Nobody accepted within ${INVITE_MIN} minutes. Start a new game to send a fresh invite.</p>`);
+    if(DC&&m.you>0){hosting=false;return dcSeated(m)}
+    if(DC&&!hosting&&!(m.you===0))return showInvite(DC.room,m.host,null);return showInviteWait(m)}
+  if(m.t==="view"){const first=!G||G.gid!==m.gid;seated=false;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
+  if(m.t==="taken"&&DC)return stopWith("Game in progress","<p>A game is already under way here. You can play a bot meanwhile, and start a game here once it's finished.</p>");
   if(m.t==="taken"){netCode=[0,0,0,0].map(()=>pick([...CODECH])).join("");return wsOpen({mode:"create",code:netCode,token:myToken,name:$("n1").value.trim(),s:settingsStr()})}
-  if(m.t==="full")return stopWith("Game in progress",DC?"<p>Someone else got there first: this chat's game already has two players. You can play a bot meanwhile.</p>":"<p>That game already has two players.</p>");
+  if(m.t==="full")return stopWith("Game in progress",DC?"<p>This game is full, or it has already started. You can play a bot meanwhile, and join the next one.</p>":"<p>That game already has two players.</p>");
   if(m.t==="expired")return stopWith("Invite expired","<p>This invitation has run out. Ask them to send a new one.</p>");
   if(m.t==="nogame")return stopWith("No such game",`<p>There's no game with the code ${esc(netCode)}. Check the code, or ask for a new invite.</p>`);
 }
@@ -845,22 +876,34 @@ function dcLobby(){
     if(!m)return showSetup();
     if(m.you>=0&&(m.status==="open"||m.status==="busy")){mode="online";joinGame(DC.room);hosting=m.you===0&&m.status==="open";return} // back to my seat
     if(m.status==="open")return showInvite(DC.room,m.host,null);
-    if(m.status==="busy"){showSetup();return waitCard("Game in progress","<p>Two people here are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>")}
+    if(m.status==="busy"){showSetup();return waitCard("Game in progress","<p>A game is already under way here. You can play a bot meanwhile, and start a game here once it's finished.</p>")}
     showSetup();
   });
 }
+const who=m=>{const ps=Array.isArray(m.players)?m.players.map(x=>String(x).slice(0,12)):[],max=+m.max||2;
+  return `<ul class="terms">${ps.map((x,i)=>`<li>${esc(x)}${i===0?" (host)":""}</li>`).join("")}</ul><p class="note">${ps.length} of ${max} seats taken</p>`};
 function dcWait(m){
-  const dec=(m.declined||[]).slice(-1)[0],coop=S.mode==="coop";
+  const dec=(m.declined||[]).slice(-1)[0],coop=S.mode==="coop",ps=Array.isArray(m.players)?m.players:[],max=+m.max||2;
   if(!shown("wait")||!$("dcInv")){
-    waitCard(coop?"Waiting for a partner":"Waiting for an opponent",`<p>Anyone here who opens Crosspatch can ${coop?"team up with you":"take you on"}.</p>
-      <button class="go me" id="dcInv">Invite someone</button>
+    waitCard(coop?"Getting a team together":"Waiting for players",`<p>Anyone here who opens Crosspatch can ${coop?"join your team":"join in"}${max>2?`, up to ${max} players`:""}.</p><div id="dcWho"></div>
+      <button class="go me" id="dcGo" hidden>Start</button><button class="go${max>2?" alt":" me"}" id="dcInv" style="margin-top:8px">Invite someone</button>
       <p class="note" style="margin-top:10px">${describe(S).map(esc).join(" · ")}</p><div class="status" id="hostStatus">Nobody's taken the bait yet…</div><p class="note" id="expNote"></p>`);
     $("dcInv").onclick=()=>{DC.sdk.commands.openInviteDialog().catch(()=>{$("dcInv").textContent="Couldn't open Discord's invite box"})};
+    $("dcGo").onclick=()=>{$("dcGo").disabled=true;send({t:"start"})};
   }
+  $("dcWho").innerHTML=who(m);const go=$("dcGo");go.hidden=max<=2;go.disabled=ps.length<2;go.textContent=ps.length<2?"Start (waiting for someone to join)":`Start with ${ps.length} players`;
+  if(ps.length>(dcWait.n||1)&&ps.length>1)alertMe(`${ps[ps.length-1]} joined`,"Tap Start when everyone's in.");dcWait.n=ps.length;
+  if(ps.length>1&&!dec)$("hostStatus").textContent=ps.length===max?"Every seat is taken: starting…":"Start when everyone's in.";
   if(dec){const s=$("hostStatus");s.className="status no";s.textContent=`${dec} has declined to acquiesce to your request. Cowardice noted. Someone else may yet step up.`}
   const end=Date.now()+(m.left||0)*1000;
   const upd=()=>{const n=$("expNote");if(n)n.textContent=`This stays open for ${Math.max(0,Math.ceil((end-Date.now())/60000))} more min.`};
   upd();clearInterval(waitTick);waitTick=setInterval(upd,15000);
+}
+// sitting in someone else's Discord lobby, waiting for them to start
+function dcSeated(m){
+  seated=true;
+  if(!shown("wait")||!$("dcWho"))waitCard(`${String(m.host||"Someone").slice(0,12)}'s game`,`<p>You're in. The game starts when ${esc(String(m.host||"the host").slice(0,12))} taps Start.</p><div id="dcWho"></div><p class="note" style="margin-top:10px">${describe(okSet(m.settings)||S).map(esc).join(" · ")}</p>`);
+  $("dcWho").innerHTML=who(m);$("waitX").textContent="Leave";
 }
 function oneShot(code,params,cb){if(!serverReady())return;const s=mkSocket(wsURL(code,params));let done=false;
   s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}done=true;cb(m);try{s.close()}catch(x){}};
@@ -874,20 +917,22 @@ function onView(v){
   $("wait").classList.remove("show");clearInterval(waitTick);
   if(!G||G.gid!==v.gid){setDialect(v.spell==="us"?"us":"uk");G={gid:v.gid,sel:"A1",arr:[null,null,null,null,null],fresh:[]};prevPhase="";lastTurnKey="";lastMv=-1;$("end").classList.remove("show");$("giveBtn").hidden=true}
   const known={},kexp={},t0=Date.now();for(const k in v.known||{})if(/^[0-4],[0-4]$/.test(k)&&/^[a-z]$/.test(v.known[k])){known[k]=v.known[k];const l=+((v.kl||{})[k]);kexp[k]=t0+(l>0?l:LIFE)}
-  const solved={};for(const s of IDS)if(v.solved&&(v.solved[s]===0||v.solved[s]===1))solved[s]=v.solved[s];
-  const P=Array.isArray(v.P)&&v.P.length===2?v.P:[{},{}];
+  const n=Array.isArray(v.P)&&v.P.length>=2&&v.P.length<=5?v.P.length:2,P=n===2&&!(Array.isArray(v.P)&&v.P.length===2)?[{},{}]:v.P,okI=x=>Number.isInteger(x)&&x>=0&&x<n;
+  const solved={};for(const s of IDS)if(v.solved&&okI(v.solved[s]))solved[s]=v.solved[s];
+  const seat=Number.isInteger(v.seat)?v.seat:0;
   const fresh=v.mv!==lastMv?(v.fresh||[]).filter(k=>/^[0-4],[0-4]$/.test(k)):[];lastMv=v.mv;
-  Object.assign(G,{known,kexp,solved,turn:v.turn===0?0:1,winner:v.winner===0||v.winner===1?v.winner:undefined,phase:["ready","play","won","bonus","over"].includes(v.phase)?v.phase:"play",
-    ready:Array.isArray(v.ready)?[!!v.ready[0],!!v.ready[1]]:[false,false],count:+v.count||0,fresh,ans:v.ans&&typeof v.ans==="object"?v.ans:null,
+  Object.assign(G,{known,kexp,solved,turn:okI(v.turn)?v.turn:0,winner:okI(v.winner)?v.winner:undefined,shared:Array.isArray(v.shared)?v.shared.filter(okI):null,tb:!!v.tb,host:okI(v.host)?v.host:0,phase:["ready","play","won","bonus","over"].includes(v.phase)?v.phase:"play",
+    ready:P.map((_,i)=>!!(Array.isArray(v.ready)&&v.ready[i])),count:+v.count||0,fresh,ans:v.ans&&typeof v.ans==="object"?v.ans:null,
     away:false,oppAway:!!v.away,pending:false,flag:!!v.flag,settings:okSet(v.settings),coop:!!v.coop,turns:+v.turns||0,team:v.team===true||v.team===false?v.team:null,
     proposal:v.proposal&&okSet(v.proposal.s)?{mine:!!v.proposal.mine,s:okSet(v.proposal.s)}:null,answer:v.answer&&okSet(v.answer.s)?{mine:!!v.answer.mine,ok:!!v.answer.ok,s:okSet(v.answer.s)}:null,
-    P:[{name:String(P[0].name||"You").slice(0,12),pts:+P[0].pts||0,h:okH(P[0].h),bank:+P[0].bank||0,c:"var(--me)"},{name:String(P[1].name||"Them").slice(0,12),pts:+P[1].pts||0,h:okH(P[1].h),bank:+P[1].bank||0,c:"var(--opp)",remote:true}]});
+    P:P.map((x,i)=>{x=x||{};return {name:String(x.name||(i?"Them":"You")).slice(0,12),pts:+x.pts||0,h:okH(x.h),bank:+x.bank||0,teals:+x.teals||0,out:!!x.out,
+      c:i===0?"var(--me)":n===2?"var(--opp)":SEATC[(seat+i)%n],remote:i>0||undefined}})});
   timer=+v.timer||0;bank=!!v.bank;memory=!!v.memory;fade=!!v.fade;busy=false;
   const cnt=o=>IDS.reduce((n,s)=>n+o[s].length,0);
   if(G.prevH&&cnt(G.P[0].h)>cnt(G.prevH)){G.showLast=IDS.find(s=>G.P[0].h[s].length>G.prevH[s].length)||null;G.showAt=Date.now()}
   G.prevH=G.P[0].h;
-  if(G.coop&&G.prevOppH&&cnt(G.P[1].h)>cnt(G.prevOppH))followPartner(IDS.find(s=>G.P[1].h[s].length>G.prevOppH[s].length));
-  G.prevOppH=G.P[1].h;
+  if(G.coop&&G.prevOppH&&G.prevOppH.length===G.P.length-1)G.P.slice(1).forEach((p,i)=>{const o=G.prevOppH[i];if(cnt(p.h)>cnt(o))followPartner(IDS.find(s=>p.h[s].length>o[s].length))});
+  G.prevOppH=G.P.slice(1).map(p=>p.h);
   stopClock();if(v.left!=null&&timer){left=+v.left;const p=cur();tick=setInterval(()=>{if(left>0)left--;if(bank)p.bank=left;showClock()},1000)}
   if(v.msg){$("msg").classList.remove("bad");$("msg").textContent=String(v.msg)}
   render();
@@ -913,7 +958,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){clearInte
 function segSet(id,v){[...$(id).children].forEach(x=>x.classList.toggle("on",x.dataset.v===String(v)))}
 const seg=(id,fn)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b||$(id).classList.contains("off"))return;segSet(id,b.dataset.v);fn(b.dataset.v)});
 function syncSettings(){
-  segSet("modeSet",S.mode||"battle");$("modeNote").textContent=S.mode==="coop"?"Work together to clear the whole board before your turns run out. Harder difficulties give you fewer turns.":"First to solve three words wins.";
+  segSet("modeSet",S.mode||"battle");$("modeNote").textContent=S.mode==="coop"?"Work together to clear the whole board before your turns run out. Harder difficulties give you fewer turns.":DISCORD?MULTIWIN:"First to solve three words wins.";
   segSet("spellSeg",S.spell);segSet("timeSeg",S.timer);segSet("diffSeg",S.diff);segSet("startSeg",S.starter);
   segSet("lockSeg",ME.lock?1:0);segSet("themeSeg",ME.theme);segSet("buzzSeg",ME.buzz?1:0);
   $("timeNote").textContent={"0":"Take as long as you like over each guess.","60":"60 seconds for each guess. Run out and you lose that turn.","20":"20 seconds for each guess. Run out and you lose that turn.",bank:"Chess clock: 3 minutes each for the whole game, running only on your own turn. Hit zero and you lose, even if you're ahead."}[S.timer]||"";
@@ -921,8 +966,8 @@ function syncSettings(){
   const guest=NET==="srv"&&!proposing,live=G&&G.phase!=="over";
   ["spellSeg","timeSeg","diffSeg"].forEach(id=>$(id).classList.toggle("off",guest));
   $("startSeg").classList.toggle("off",NET==="srv");
-  $("gameNote").textContent=proposing?`Choose your settings, and tap "Done" to send them to your opponent for approval.`:guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
-  $("introP").textContent=S.mode==="coop"?`Five hidden words, crossword-style. Co-op: clear the whole board together in ${COOP_TURNS[S.diff]||16} turns.`:"Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.";
+  $("gameNote").textContent=proposing?(G&&G.P.length>2?`Choose your settings, and tap "Done" to use them for the next game.`:`Choose your settings, and tap "Done" to send them to your opponent for approval.`):guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
+  $("introP").textContent=DISCORD&&S.mode!=="coop"?"Five hidden words, crossword-style, for 2 to 5 players. Teals are shared; everything else is yours alone. "+MULTIWIN:S.mode==="coop"?`Five hidden words, crossword-style. Co-op: clear the whole board together in ${COOP_TURNS[S.diff]||16} turns.`:"Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.";
   $("oppLab").textContent=S.mode==="coop"?"Partner":"Opponent";
   $("sumTxt").textContent=[S.mode==="coop"?"Co-op":"Battle",S.spell==="us"?"US":"UK",S.timer==="0"?"No timer":S.timer==="bank"?"Blitz":S.timer+" s turns",{normal:"Normal",challenging:"Challenging",insane:"Insane"}[S.diff],S.starter==0?"You start":"They start"].join(" · ");
 }
@@ -995,7 +1040,8 @@ function showInvite(c,from,g){
   const status=(cls,t)=>{const x=$("invStatus");x.hidden=false;x.className="status"+(cls?" no":"");x.textContent=t};
   oneShot(c,{mode:"peek"},m=>{
     if(!m)return;
-    if(m.status==="open")show(String(m.host||"").slice(0,12),{spell:m.settings.spell,timer:m.settings.timer,diff:m.settings.diff,mode:m.settings.mode==="coop"?"coop":"battle"});
+    if(m.status==="open"){show(String(m.host||"").slice(0,12),{spell:m.settings.spell,timer:m.settings.timer,diff:m.settings.diff,mode:m.settings.mode==="coop"?"coop":"battle"});
+      if(DC&&+m.max>2&&Array.isArray(m.players)){$("invT").textContent=`${String(m.host||"Someone").slice(0,12)} ${m.settings.mode==="coop"?"is getting a team together!":"is up for a battle!"}`;status(0,`In so far: ${m.players.map(x=>String(x).slice(0,12)).join(", ")} (${m.players.length} of ${m.max} seats)`)}}
     else if(m.status==="expired")status(1,"This invitation has expired. Ask them to send a new one.");
     else if(m.status==="busy")status(1,"This game has already started with someone else.");
     else if(m.status==="none")status(1,"There's no game waiting under this link. It may have been cancelled.");
@@ -1008,12 +1054,14 @@ function showInvite(c,from,g){
 }
 
 // ================= tutorial =================
+const MULTI=DISCORD||(LOOP&&/[?&]dc=/.test(location.search)); // Discord games take up to 5 players (and tests pretending to be Discord)
 const TUT=[
  {t:"The grid",p:"Five hidden words cross each other: three across and two down. Tap a square to pick which word you're guessing. Try it.",d:demoGrid},
  {t:"Make a guess",p:"Type any real 5-letter word for the word you picked. Teal (bold edge) is the right letter in the right spot, orange (dashed edge) is in the word somewhere else, dark (faint edge) isn't in it.",d:demoGuess},
- {t:"Your secrets stay secret",p:"Only teals go on the shared board. Your oranges, darks and even the word you guessed stay private. But your teals help your opponent too, so choose wisely.",d:demoPrivate},
- {t:"Taking turns",p:"Blue means it's your turn; red means it's theirs. Step through a couple of turns with the button below, at your own pace.",d:demoTurns},
+ {t:"Your secrets stay secret",p:`Only teals go on the shared board. Your oranges, darks and even the word you guessed stay private. But your teals help ${MULTI?"everyone else":"your opponent"} too, so choose wisely.`,d:demoPrivate},
+ {t:"Taking turns",p:MULTI?"Up to 5 can play, taking turns round the table. You're always blue on your own screen. When it's someone else's turn, the bar turns their colour, and each player keeps the same colour all game (red in a two-player game).":"Blue means it's your turn; red means it's theirs. Step through a couple of turns with the button below, at your own pace.",d:demoTurns},
  {t:"Winning",p:"Solve a word to score it. It's first to three, so the game can end with words still hidden. You can then keep going to crack the rest for the final tally, or reveal them.",d:demoWin},
+ ...(MULTI?[{t:"Three or more players",p:"With three or more, you win once nobody can catch you. If the board fills first, most words wins, and a tie goes to whoever uncovered the most teals (the small teal number by each name).",d:demoWinMany}]:[]),
  {t:"Want it harder?",p:"Tap the cog in the top right corner. Under Game you can add timed turns, blitz, or a harder difficulty (each one is explained there). Under Personal you can set up your own screen.",d:demoHard},
 ];
 let tI=0,tDone=null,tTimer=null;
@@ -1074,6 +1122,10 @@ function demoWin(el){el.onclick=null;
   const K={};[["0","slyly"],["2","privy"],["4","adorn"]].forEach(([r,w])=>[...w].forEach((c,i)=>K[r+","+i]=c));K["1,1"]="u";K["3,1"]="i";
   el.innerHTML=`<div class="score dbar" style="margin:0"><div class="pl on" style="--c:var(--me)"><span><span class="nm">OctorDoctopus</span>${pips(3)}</span><b>3</b></div><div class="goal">First to<b>3</b></div><div class="pl" style="--c:var(--opp)"><span><span class="nm">Mr_Kerosene</span>${pips(1)}</span><b>1</b></div></div>
   ${miniBoard(null,K)}<div class="cap">Three words first: the octopus wins, even with a word (L?V?R) still hidden.</div>`}
+function demoWinMany(el){el.onclick=null;
+  const c=(n,col,w,t,on)=>`<div class="pl ${on?"on champ":""}" style="--c:${col}"><span class="nm">${n}</span><span class="ln"><b>${w}</b><span class="tl"><i></i>${t}</span></span></div>`;
+  el.innerHTML=`<div class="score many dbar" style="margin:0 0 10px">${c("You","var(--me)",2,5)}${c("OctorDoctopus",SEATC[1],2,8,1)}${c("Mr_Kerosene",SEATC[2],1,3)}</div>
+  <div class="cap">The board\'s full at 2–2–1. You and the octopus both have two words, but the octopus uncovered more teals (8 to your 5), so the octopus wins. Same teals too? Then it's a shared win.</div>`}
 function demoHard(el){el.onclick=null;el.innerHTML=`<div class="mockcard"><div class="mockhdr"><b>Crosspatch</b><span class="hb"><span class="ghost icon">${$("newBtn").querySelector("svg").outerHTML}</span><span class="ghost icon">${$("helpBtn").querySelector("svg").outerHTML}</span><span class="ghost icon hl">${$("gearBtn").querySelector("svg").outerHTML}</span></span></div><i></i><i></i><i style="width:60%"></i></div>
   <div class="cap">↑ The cog sits top right on every screen</div>
   <ul class="terms dbar" style="margin:0"><li>Game: battle or co-op, timed turns, blitz, difficulty (normal, challenging, insane), spelling, who starts</li><li>Personal: lock in teals, light or dark, buzz on your turn</li></ul>`}
@@ -1126,6 +1178,7 @@ applyGame();
     else showInvite(j,q.get("from"),q.get("g"));
     $("code").value=j;net="join";segSet("netSeg","join");
   }else if(DISCORD)discordBoot();
+  else if(LOOP&&q.get("dc")){DC={sdk:{commands:{openInviteDialog:async()=>{}}},room:"dc-loop",token:"loop-"+q.get("dc"),name:q.get("dc").slice(0,12)};$("n1").value=DC.name;dcLobby()} // tests: a pretend Discord call
   else showSetup();
 }
 }
