@@ -10,9 +10,10 @@
 <meta name="description" content="A head-to-head crossword duel. Five hidden words, shared teals, private clues.">
 <meta property="og:title" content="Crosspatch: you've been challenged to a duel">
 <meta property="og:description" content="Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to three wins.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/LibreFranklin-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Libre Franklin (SIL OFL, see fonts/OFL.txt), served from this site so it also works inside Discord, which blocks outside addresses */
+@font-face{font-family:"Libre Franklin";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/LibreFranklin-latin.woff2) format("woff2")}
 /* VOICE: a puzzle-page duel, crisp and playful, no clutter.
    IDEA: the black-and-white crossword grid from the back page of a newspaper, as a game board.
    PICTURE: the # grid itself, large, with tiles that turn teal when anyone lands a letter.
@@ -693,13 +694,18 @@ function rematch(){const s=starter^1;applyGame();starter=s;start()}
 // ================= online play: the Crosspatch server is the referee =================
 // Your server's address (from "npx wrangler deploy"), e.g. https://crosspatch.yourname.workers.dev
 const SERVER="https://crosspatch.snavez.workers.dev";
+// Inside Discord (as a Discord Activity) this page is served from <app id>.discordsays.com, and Discord blocks every
+// other address: its proxy forwards "/api/..." to the game server (a URL mapping set up in the Discord Developer Portal)
+const DISCORD=/[?&]frame_id=/.test(location.search)&&/\.discordsays\.com$/.test(location.hostname);
+const BASE=DISCORD?location.origin+"/api":SERVER;
+let DC=null; // once signed in to Discord: {sdk, room, token, name}; room is shared by everyone in this Activity
 const CODECH="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const LOOP=/[?&]loop/.test(location.search);
 const INVITE_MIN=15;
 let ws=null,wsWant=false,retryT=null,retries=0,lastMsg=0,beat=null,netCode="",myToken="",lastMv=-1,hosting=false,waitTick=null;
 const randTok=()=>Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);
 const settingsStr=()=>[S.spell,S.timer,S.diff[0],S.starter,S.mode==="coop"?"c":"b"].join("-");
-function wsURL(code,p){return (LOOP?"ws://loop.test":SERVER).replace(/^http/,"ws").replace(/\/+$/,"")+"/room/"+code+"?"+new URLSearchParams(p)}
+function wsURL(code,p){return (LOOP?"ws://loop.test":BASE).replace(/^http/,"ws").replace(/\/+$/,"")+"/room/"+code+"?"+new URLSearchParams(p)}
 class LoopSocket{ // test-only stand-in for WebSocket, talks to a test harness page that runs the server code
   constructor(url){this.id="c"+Math.random().toString(36).slice(2);this.readyState=0;this.bc=new BroadcastChannel("xw-srv");
     this.bc.onmessage=e=>{const m=e.data;if(m.to!==this.id)return;
@@ -712,7 +718,7 @@ class LoopSocket{ // test-only stand-in for WebSocket, talks to a test harness p
 }
 const mkSocket=url=>LOOP?new LoopSocket(url):new WebSocket(url);
 if(LOOP)window.__T={G:()=>G,W:()=>WORDS,drop:()=>{try{ws&&ws.close()}catch(e){}}};
-function serverReady(){if(LOOP||/^https?:\/\//.test(SERVER))return true;waitCard("Online play isn't set up yet","<p>The game server's address hasn't been added to this page yet.</p>");return false}
+function serverReady(){if(LOOP||DISCORD||/^https?:\/\//.test(SERVER))return true;waitCard("Online play isn't set up yet","<p>The game server's address hasn't been added to this page yet.</p>");return false}
 
 function wsOpen(params){
   clearTimeout(retryT);if(ws){const o=ws;ws=null;try{o.close()}catch(e){}}
@@ -737,15 +743,16 @@ document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState!=="visible"||!wsWant)return;
   if(!ws||ws.readyState>1){clearTimeout(retryT);rejoin()}else send({t:"hb"});
 });
-function waitCard(t,html){$("waitT").textContent=t;$("waitB").innerHTML=html||"";$("wait").classList.add("show")}
+function waitCard(t,html){$("waitT").textContent=t;$("waitX").textContent="Cancel";$("waitB").innerHTML=html||"";$("wait").classList.add("show")}
 $("waitX").onclick=()=>{if(hosting)send({t:"cancel"});setTimeout(()=>{netClose();store.del("xwdl-net");showSetup()},150)};
 const stopWith=(t,html)=>{wsClose();store.del("xwdl-net");waitCard(t,html)};
 function onSrv(m){
   if(m.t==="hb"||m.t==="ok")return;
-  if(m.t==="lobby"){if(m.phase==="expired")return stopWith("Invite expired",`<p>Nobody accepted within ${INVITE_MIN} minutes. Start a new game to send a fresh invite.</p>`);return showInviteWait(m)}
+  if(m.t==="lobby"){if(m.phase==="expired")return stopWith("Invite expired",`<p>Nobody accepted within ${INVITE_MIN} minutes. Start a new game to send a fresh invite.</p>`);if(DC&&!hosting)return showInvite(DC.room,m.host,null);return showInviteWait(m)}
   if(m.t==="view"){const first=!G||G.gid!==m.gid;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
+  if(m.t==="taken"&&DC)return stopWith("Game in progress","<p>Two people in this call are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>");
   if(m.t==="taken"){netCode=[0,0,0,0].map(()=>pick([...CODECH])).join("");return wsOpen({mode:"create",code:netCode,token:myToken,name:$("n1").value.trim(),s:settingsStr()})}
-  if(m.t==="full")return stopWith("Game in progress","<p>That game already has two players.</p>");
+  if(m.t==="full")return stopWith("Game in progress",DC?"<p>Someone else got there first: this call's game already has two players. You can play a bot meanwhile.</p>":"<p>That game already has two players.</p>");
   if(m.t==="expired")return stopWith("Invite expired","<p>This invitation has run out. Ask them to send a new one.</p>");
   if(m.t==="nogame")return stopWith("No such game",`<p>There's no game with the code ${esc(netCode)}. Check the code, or ask for a new invite.</p>`);
 }
@@ -760,12 +767,13 @@ function inviteText(){return `Crosspatch! ${$("n1").value.trim()||ANON} ${S.mode
 function hostGame(){
   if(!serverReady())return;
   netClose();applyGame();NET="srv";hosting=true;G=null;prevPhase="";lastMv=-1;
-  netCode=[0,0,0,0].map(()=>pick([...CODECH])).join("");myToken=randTok();
+  netCode=DC?DC.room:[0,0,0,0].map(()=>pick([...CODECH])).join("");myToken=DC?DC.token:randTok();
   store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now()});
   closeAll();waitCard("Setting up…","<p>Contacting the game server.</p>");
   wsOpen({mode:"create",code:netCode,token:myToken,name:$("n1").value.trim(),s:settingsStr()});
 }
 function showInviteWait(m){
+  if(DC)return dcWait(m);
   const link=inviteLink(),dec=(m.declined||[]).slice(-1)[0];
   if(!shown("wait")||!$("shareL")){
     waitCard("Waiting for your opponent",`<p>Send the invite, or tell them the code.</p><div class="bigcode">${esc(netCode)}</div>
@@ -787,14 +795,60 @@ function showInviteWait(m){
 // ---- guest: join, decline, and look up an invitation ----
 function joinGame(c){
   if(!serverReady())return;
-  const code=(c||$("code").value).trim().toUpperCase();
-  if(!/^[A-Z0-9]{4}$/.test(code)){$("code").focus();return}
+  const code=DC&&c===DC.room?c:(c||$("code").value).trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(code)&&!(DC&&code===DC.room)){$("code").focus();return}
   const saved=store.get("xwdl-net",null);
   netClose();NET="srv";hosting=false;netCode=code;G=null;prevPhase="";lastMv=-1;
-  myToken=saved&&saved.code===code?saved.token:randTok();
+  myToken=DC?DC.token:saved&&saved.code===code?saved.token:randTok();
   store.set("xwdl-net",{code,token:myToken,t:Date.now()});
-  closeAll();waitCard("Joining "+code+"…","<p>Contacting the game server.</p>");
+  closeAll();waitCard(DC?"Joining the game…":"Joining "+code+"…","<p>Contacting the game server.</p>");
   wsWant=true;rejoin();
+}
+
+// ---- inside Discord: sign in, then everyone in the Activity shares one room ----
+async function discordBoot(){
+  closeAll();waitCard("Connecting to Discord…","<p>Signing you in.</p>");
+  try{
+    const cfg=await(await fetch(BASE+"/discord/config")).json();
+    if(!cfg.clientId)throw new Error("The game server hasn't been given this Discord app's ID yet.");
+    const {DiscordSDK}=await import("./discord-sdk.js");
+    const sdk=new DiscordSDK(cfg.clientId);
+    await sdk.ready();
+    const {code}=await sdk.commands.authorize({client_id:cfg.clientId,response_type:"code",state:"",prompt:"none",scope:["identify"]});
+    const r=await fetch(BASE+"/discord/token",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code})});
+    const a=await r.json().catch(()=>({}));if(!r.ok||!a.token)throw new Error(a.error||"Discord sign-in didn't work.");
+    await sdk.commands.authenticate({access_token:a.access_token});
+    DC={sdk,room:"dc-"+String(sdk.instanceId||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,90),token:a.token,name:String(a.name||"").slice(0,12)};
+  }catch(e){
+    DC=null;waitCard("Couldn't connect to Discord",`<p>${esc((e&&e.message)||e)}</p><p>You can still play a bot or pass-and-play: tap the button below.</p>`);
+    $("waitX").textContent="OK";return;
+  }
+  if(!$("n1").value.trim()&&DC.name)$("n1").value=DC.name;
+  dcLobby();
+}
+// what's happening in this call's room: nothing yet, a game waiting for a second player, or a game under way
+function dcLobby(){
+  oneShot(DC.room,{mode:"peek",token:DC.token},m=>{
+    $("wait").classList.remove("show");
+    if(!m)return showSetup();
+    if(m.you>=0&&(m.status==="open"||m.status==="busy")){mode="online";joinGame(DC.room);hosting=m.you===0&&m.status==="open";return} // back to my seat
+    if(m.status==="open")return showInvite(DC.room,m.host,null);
+    if(m.status==="busy"){showSetup();return waitCard("Game in progress","<p>Two people in this call are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>")}
+    showSetup();
+  });
+}
+function dcWait(m){
+  const dec=(m.declined||[]).slice(-1)[0],coop=S.mode==="coop";
+  if(!shown("wait")||!$("dcInv")){
+    waitCard(coop?"Waiting for a partner":"Waiting for an opponent",`<p>Anyone in this call who opens Crosspatch can ${coop?"team up with you":"take you on"}.</p>
+      <button class="go me" id="dcInv">Invite someone</button>
+      <p class="note" style="margin-top:10px">${describe(S).map(esc).join(" · ")}</p><div class="status" id="hostStatus">Nobody's taken the bait yet…</div><p class="note" id="expNote"></p>`);
+    $("dcInv").onclick=()=>{DC.sdk.commands.openInviteDialog().catch(()=>{$("dcInv").textContent="Couldn't open Discord's invite box"})};
+  }
+  if(dec){const s=$("hostStatus");s.className="status no";s.textContent=`${dec} has declined to acquiesce to your request. Cowardice noted. Someone else may yet step up.`}
+  const end=Date.now()+(m.left||0)*1000;
+  const upd=()=>{const n=$("expNote");if(n)n.textContent=`This stays open for ${Math.max(0,Math.ceil((end-Date.now())/60000))} more min.`};
+  upd();clearInterval(waitTick);waitTick=setInterval(upd,15000);
 }
 function oneShot(code,params,cb){if(!serverReady())return;const s=mkSocket(wsURL(code,params));let done=false;
   s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}done=true;cb(m);try{s.close()}catch(x){}};
@@ -883,20 +937,23 @@ function syncSetup(){
   segSet("modeSeg",mode);
   const on=mode==="online",j=on&&net==="join";
   $("n2wrap").hidden=mode!=="pass";$("netWrap").hidden=!on;$("codeWrap").hidden=!j;$("sumBox").hidden=j;
-  $("startBtn").textContent=!on?"Start":j?"Join":"Create game & invite";syncSettings();
+  $("startBtn").textContent=!on?"Start":j?"Join":"Create game & invite";
+  if(DISCORD){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="This call";ob.hidden=!DC;if(on)$("startBtn").textContent="Start a game in this call"}
+  syncSettings();
 }
 function showSetup(){closeAll();$("end").classList.remove("show");resumeOffers();syncSetup();$("setup").classList.add("show")}
 function resumeOffers(){
   const g=store.get("xwdl-net",null);let html="";
-  if(liveSaved(g))html=`<div class="resume"><p>You have an online game in progress (code ${esc(g.code)})</p><button class="go me" id="resG">Rejoin</button><button class="ghost" id="resX" style="width:100%;margin-top:6px;min-height:38px">Forget it</button></div>`;
+  if(liveSaved(g)&&!DISCORD)html=`<div class="resume"><p>You have an online game in progress (code ${esc(g.code)})</p><button class="go me" id="resG">Rejoin</button><button class="ghost" id="resX" style="width:100%;margin-top:6px;min-height:38px">Forget it</button></div>`;
   $("resumeBox").innerHTML=html;
   if($("resX"))$("resX").onclick=forgetSaved;
   if($("resG"))$("resG").onclick=()=>{mode="online";joinGame(g.code)};
 }
 $("startBtn").onclick=()=>{
+  if(DISCORD&&mode==="online"&&!DC)mode="easy";
   try{store.set("xwdl-name",$("n1").value.trim())}catch(e){}
   if(mode!=="online"){netClose();applyGame();return start()}
-  if(net==="host")hostGame();else joinGame();
+  if(net==="host"||DC)hostGame();else joinGame();
 };
 $("readyBtn").onclick=imReady;
 $("handBtn").onclick=()=>{$("hand").classList.remove("show");render()};
@@ -917,6 +974,7 @@ $("giveBtn").onclick=()=>NET==="srv"?send({t:"reveal"}):reveal();
 
 // invitation landing page
 function showInvite(c,from,g){
+  if(DC&&shown("invite"))return; // the lobby is re-sent whenever anything changes: don't redraw the card under their thumb
   const [sp,tm,mem,st,md]=(g||"").split("-");
   const s={spell:sp==="us"?"us":"uk",timer:TIMES[tm]?tm:"0",diff:{n:"normal",c:"challenging",i:"insane","1":"challenging"}[mem]||"normal",mode:md==="c"?"coop":"battle"};
   const show=(host,s)=>{$("invT").textContent=`${host||ANON} ${s.mode==="coop"?"wants to team up with you!":"has challenged you to a duel!"}`;$("invTerms").innerHTML=describe(s).map(t=>`<li>${esc(t)}</li>`).join("")};
@@ -931,7 +989,7 @@ function showInvite(c,from,g){
   });
   $("n1b").value=$("n1").value;
   $("accBtn").onclick=()=>{$("n1").value=$("n1b").value.trim();store.set("xwdl-name",$("n1").value);mode="online";joinGame(c)};
-  $("decBtn").onclick=()=>declineInvite(c);
+  $("decBtn").onclick=()=>{declineInvite(c);if(DC){netClose();setTimeout(showSetup,1800)}};
   $("invTut").onclick=()=>openTut(()=>$("invite").classList.add("show"));
   closeAll();$("invite").classList.add("show");
 }
@@ -1054,7 +1112,8 @@ applyGame();
     if(liveSaved(g)&&g.code===j){mode="online";joinGame(j)}   // reopened the same link: just rejoin
     else showInvite(j,q.get("from"),q.get("g"));
     $("code").value=j;net="join";segSet("netSeg","join");
-  }else showSetup();
+  }else if(DISCORD)discordBoot();
+  else showSetup();
 }
 }
 </script>

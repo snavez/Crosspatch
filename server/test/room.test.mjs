@@ -138,3 +138,32 @@ const Fc = connect("fc", { mode: "join", token: "b", name: "Finn" });
   assert.equal(saved.phase, "over"); assert.equal(H2c.last("view").team, false, "out of turns");
 }
 console.log("co-op tests passed");
+
+// --- Discord rooms: one long-lived room per Activity, reused game after game ---
+room = new Room(null, io); saved = null; socks.length = 0;
+{
+  const code = "dc-i-123456789-gc-987-654";
+  const A = connect("da", { mode: "create", code, token: "dA", name: "Zoe", s: "uk-0-n-0-b" });
+  assert.equal(A.last().t, "lobby"); assert.equal(A.last().code, code, "long Discord room codes are kept whole");
+  assert.equal(connect("pa", { mode: "peek", token: "dA" }).last().you, 0, "peek tells the host it's their game");
+  assert.equal(connect("pn", { mode: "peek", token: "dZ" }).last().you, -1);
+  assert.equal(connect("px", { mode: "peek" }).last().you, -1);
+  const B = connect("db", { mode: "join", token: "dB", name: "Finn" });
+  assert.equal(B.last("view").phase, "play");
+  assert.equal(connect("pb", { mode: "peek", token: "dB" }).last().you, 1);
+  assert.equal(connect("dc", { mode: "create", code, token: "dC", name: "Eve" }).last().t, "taken", "a third person can't take over a live game");
+  say(A, { t: "reveal" }); // not allowed mid-game: nothing happens
+  assert.equal(saved.phase, "play");
+  saved.phase = "over"; room = new Room(structuredClone(saved), io); // game finished
+  assert.equal(connect("dc2", { mode: "create", code, token: "dC", name: "Eve" }).last().t, "taken", "an outsider still can't, straight after it ends");
+  const B2 = connect("db2", { mode: "create", code, token: "dB", name: "Finn", s: "us-0-n-0-c" });
+  assert.equal(B2.last().t, "lobby", "either player can set up the next game");
+  assert.equal(saved.seats[0].token, "dB"); assert.equal(saved.seats[1], null); assert.equal(saved.settings.mode, "coop");
+  const A2 = connect("da2", { mode: "join", token: "dA", name: "Zoe" });
+  assert.equal(A2.last("view").P[1].name, "Finn"); assert.equal(saved.phase, "play");
+  saved.phase = "over"; room = new Room(structuredClone(saved), io);
+  const B3 = connect("db3", { mode: "create", code, token: "dB", name: "Finn" });
+  assert.equal(B3.last().t, "lobby", "the host can also start afresh after a finished game");
+  assert.equal(saved.seats[1], null);
+}
+console.log("discord room tests passed");
