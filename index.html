@@ -750,9 +750,9 @@ function onSrv(m){
   if(m.t==="hb"||m.t==="ok")return;
   if(m.t==="lobby"){if(m.phase==="expired")return stopWith("Invite expired",`<p>Nobody accepted within ${INVITE_MIN} minutes. Start a new game to send a fresh invite.</p>`);if(DC&&!hosting)return showInvite(DC.room,m.host,null);return showInviteWait(m)}
   if(m.t==="view"){const first=!G||G.gid!==m.gid;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
-  if(m.t==="taken"&&DC)return stopWith("Game in progress","<p>Two people in this call are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>");
+  if(m.t==="taken"&&DC)return stopWith("Game in progress","<p>Two people here are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>");
   if(m.t==="taken"){netCode=[0,0,0,0].map(()=>pick([...CODECH])).join("");return wsOpen({mode:"create",code:netCode,token:myToken,name:$("n1").value.trim(),s:settingsStr()})}
-  if(m.t==="full")return stopWith("Game in progress",DC?"<p>Someone else got there first: this call's game already has two players. You can play a bot meanwhile.</p>":"<p>That game already has two players.</p>");
+  if(m.t==="full")return stopWith("Game in progress",DC?"<p>Someone else got there first: this chat's game already has two players. You can play a bot meanwhile.</p>":"<p>That game already has two players.</p>");
   if(m.t==="expired")return stopWith("Invite expired","<p>This invitation has run out. Ask them to send a new one.</p>");
   if(m.t==="nogame")return stopWith("No such game",`<p>There's no game with the code ${esc(netCode)}. Check the code, or ask for a new invite.</p>`);
 }
@@ -833,14 +833,14 @@ function dcLobby(){
     if(!m)return showSetup();
     if(m.you>=0&&(m.status==="open"||m.status==="busy")){mode="online";joinGame(DC.room);hosting=m.you===0&&m.status==="open";return} // back to my seat
     if(m.status==="open")return showInvite(DC.room,m.host,null);
-    if(m.status==="busy"){showSetup();return waitCard("Game in progress","<p>Two people in this call are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>")}
+    if(m.status==="busy"){showSetup();return waitCard("Game in progress","<p>Two people here are already playing. You can play a bot meanwhile, and start a game here once they've finished.</p>")}
     showSetup();
   });
 }
 function dcWait(m){
   const dec=(m.declined||[]).slice(-1)[0],coop=S.mode==="coop";
   if(!shown("wait")||!$("dcInv")){
-    waitCard(coop?"Waiting for a partner":"Waiting for an opponent",`<p>Anyone in this call who opens Crosspatch can ${coop?"team up with you":"take you on"}.</p>
+    waitCard(coop?"Waiting for a partner":"Waiting for an opponent",`<p>Anyone here who opens Crosspatch can ${coop?"team up with you":"take you on"}.</p>
       <button class="go me" id="dcInv">Invite someone</button>
       <p class="note" style="margin-top:10px">${describe(S).map(esc).join(" · ")}</p><div class="status" id="hostStatus">Nobody's taken the bait yet…</div><p class="note" id="expNote"></p>`);
     $("dcInv").onclick=()=>{DC.sdk.commands.openInviteDialog().catch(()=>{$("dcInv").textContent="Couldn't open Discord's invite box"})};
@@ -938,7 +938,7 @@ function syncSetup(){
   const on=mode==="online",j=on&&net==="join";
   $("n2wrap").hidden=mode!=="pass";$("netWrap").hidden=!on;$("codeWrap").hidden=!j;$("sumBox").hidden=j;
   $("startBtn").textContent=!on?"Start":j?"Join":"Create game & invite";
-  if(DISCORD){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="This call";ob.hidden=!DC;if(on)$("startBtn").textContent="Start a game in this call"}
+  if(DISCORD){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="This chat";ob.hidden=!DC;if(on)$("startBtn").textContent="Start a game here"}
   syncSettings();
 }
 function showSetup(){closeAll();$("end").classList.remove("show");resumeOffers();syncSetup();$("setup").classList.add("show")}

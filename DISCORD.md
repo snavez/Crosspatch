@@ -1,10 +1,10 @@
 # Crosspatch in Discord
 
-Crosspatch runs as a Discord **Activity**: the same game page, opened inside a Discord voice call or DM. The page notices it's inside Discord and switches to Discord mode:
+Crosspatch runs as a Discord **Activity**: the same game page, opened inside any Discord chat, DM or voice call. The page notices it's inside Discord and switches to Discord mode:
 
 - Players sign in with Discord (no names to type, no invite links or codes).
-- Everyone in one Activity shares one game room. The first person to start a game waits; the next person to open Crosspatch in that call sees "X has challenged you to a duel!" (or "wants to team up") and accepts. Anyone after that is told a game is in progress and can play a bot meanwhile.
-- After a game, either player can start the next one in the same call.
+- Everyone in one Activity shares one game room. The first person to start a game waits; the next person to open Crosspatch there sees "X has challenged you to a duel!" (or "wants to team up") and accepts. Anyone after that is told a game is in progress and can play a bot meanwhile.
+- After a game, either player can start the next one in the same chat.
 - Rejoining works from any device, because your seat is tied to your Discord account.
 - Bots and pass & play work as usual.
 
@@ -40,7 +40,7 @@ Each `secret put` asks you to paste the value. The secret never goes in the code
 Check it: open https://crosspatch.snavez.workers.dev/discord/config in a browser. It should show your Client ID.
 
 ### 3. Try it
-In a voice channel (or DM call), open the **Activities** launcher (the rocket icon) and pick Crosspatch.
+In any chat or DM, click the **Apps** button by the message box (or type `/launch`) and pick Crosspatch. In a voice call, use the rocket icon. Others join from the message Discord posts in the chat.
 
 ## Who can play it
 
