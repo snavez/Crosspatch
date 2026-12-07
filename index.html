@@ -357,7 +357,7 @@ const COOP_TURNS={normal:16,challenging:12,insane:10};
 // with more than two (Discord), the pool is rounded down to a whole number of turns each, so the team total stays about the same
 const coopTurns=(d,n)=>{const b=COOP_TURNS[d]||16;return n<=2?b:Math.max(2,Math.floor(b/n))*n};
 // 3 to 5 players: you are always blue on your own screen; everyone else keeps one colour (by seat) on every screen
-const SEATC=["#c9304a","#7d5ce0","#c2378f","#9a6a3a","#5f7f1a"];
+const SEATC=["#c9304a","#4a8a1c","#7048d0","#a88200","#d9708f"]; // red, green, purple, gold, rose (in the order seats fill)
 function applyGame(){spell=S.spell;bank=S.timer==="bank";timer=bank?1:+S.timer;memory=S.diff!=="normal";fade=S.diff==="insane";starter=+S.starter;coop=S.mode==="coop"}
 const MULTIWIN="First to three words wins. With three or more players, you win once nobody can catch you; if the board fills first, most words wins, and a tie goes to whoever uncovered the most teals.";
 const TIMES={"0":"Off","60":"60 s a turn","20":"20 s a turn",bank:"Chess blitz style (3 minutes each for the whole game)"};
