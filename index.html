@@ -55,6 +55,7 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 .score.many .pl{flex:1 1 0;min-width:0;flex-direction:column;align-items:stretch;padding:1px 6px;font-size:12px;line-height:1.15}
 .score.many .pl>span:first-child{display:block}.score.many .pl .ln{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
 .score.many .pl b{font-size:17px}.score.many .pl .clock{font-size:11px}.pl.out{text-decoration:line-through;opacity:.35}
+#oppLab.need{color:var(--bad)}
 .tl{font-size:11px;font-weight:800;color:var(--mute);display:inline-flex;align-items:center;gap:2px}.tl i{width:8px;height:8px;background:var(--g);border-radius:2px;display:inline-block}
 .pl .clock{font-size:13px;color:var(--mute)}
 .turnbar{flex:none;display:flex;justify-content:center;align-items:center;gap:10px;min-height:36px;border-radius:10px;margin:5px 0 2px;font-weight:900;font-size:15px;background:var(--key);color:var(--mute);transition:background .25s,color .25s}
@@ -795,7 +796,7 @@ function onSrv(m){
     if(DC&&m.you>0){hosting=false;return dcSeated(m)}
     if(DC&&!hosting&&!(m.you===0))return showInvite(DC.room,m.host,null);return showInviteWait(m)}
   if(m.t==="view"){const first=!G||G.gid!==m.gid;seated=false;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
-  if(m.t==="taken"&&DC)return stopWith("Game in progress","<p>A game is already under way here. You can play a bot meanwhile, and start a game here once it's finished.</p>");
+  if(m.t==="taken"&&DC){wsClose();NET=null;hosting=false;return dcLobby()} // someone else got in first: show their game instead
   if(m.t==="taken"){netCode=[0,0,0,0].map(()=>pick([...CODECH])).join("");return wsOpen({mode:"create",code:netCode,token:myToken,name:$("n1").value.trim(),s:settingsStr()})}
   if(m.t==="full")return stopWith("Game in progress",DC?"<p>This game is full, or it has already started. You can play a bot meanwhile, and join the next one.</p>":"<p>That game already has two players.</p>");
   if(m.t==="expired")return stopWith("Invite expired","<p>This invitation has run out. Ask them to send a new one.</p>");
@@ -970,7 +971,7 @@ function syncSettings(){
   $("startSeg").classList.toggle("off",NET==="srv");
   $("gameNote").textContent=proposing?(G&&G.P.length>2?`Choose your settings, and tap "Done" to use them for the next game.`:`Choose your settings, and tap "Done" to send them to your opponent for approval.`):guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
   $("introP").textContent=MULTI&&S.mode!=="coop"?"Five hidden words, crossword-style, for 2 to 5 players. Teals are shared; everything else is yours alone. "+MULTIWIN:S.mode==="coop"?`Five hidden words, crossword-style. Co-op: clear the whole board together in ${COOP_TURNS[S.diff]||16} turns.`:"Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.";
-  $("oppLab").textContent=S.mode==="coop"?"Partner":"Opponent";
+  $("oppLab").textContent=S.mode==="coop"?"Partner":"Opponent";$("oppLab").classList.remove("need");
   $("sumTxt").textContent=[S.mode==="coop"?"Co-op":"Battle",S.spell==="us"?"US":"UK",S.timer==="0"?"No timer":S.timer==="bank"?"Blitz":S.timer+" s turns",{normal:"Normal",challenging:"Challenging",insane:"Insane"}[S.diff],S.starter==0?"You start":"They start"].join(" · ");
 }
 const saveS=()=>{if(!proposing)store.set("xwdl-game",S)};
@@ -998,10 +999,14 @@ function syncSetup(){
   const on=mode==="online",j=on&&net==="join";
   $("n2wrap").hidden=mode!=="pass";$("netWrap").hidden=!on;$("codeWrap").hidden=!j;$("sumBox").hidden=j;
   $("startBtn").textContent=!on?"Start":j?"Join":"Create game & invite";
-  if(MULTI){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="Invite someone";ob.hidden=!DC;document.querySelector('#modeSeg [data-v="pass"]').hidden=true;if(on)$("startBtn").textContent="Start game & invite"}
+  if(MULTI){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="Invite someone";ob.hidden=!DC;document.querySelector('#modeSeg [data-v="pass"]').hidden=true;$("startBtn").textContent="Start game"}
   syncSettings();
 }
-function showSetup(){closeAll();$("end").classList.remove("show");resumeOffers();syncSetup();$("setup").classList.add("show")}
+function showSetup(){closeAll();$("end").classList.remove("show");if(MULTI)mode="";resumeOffers();syncSetup();$("setup").classList.add("show");if(DC)dcWatch()}
+// in Discord, while you're on the setup screen, watch this call's room: if someone else starts a game, show their invitation
+let dcWatchT=null,dcSkip=false; // dcSkip: you turned down the game that's open now, so don't keep offering it
+function dcWatch(){clearTimeout(dcWatchT);dcWatchT=setTimeout(()=>{if(!DC||!shown("setup")||NET)return;
+  oneShot(DC.room,{mode:"peek",token:DC.token},m=>{if(!shown("setup")||NET)return;if(!m||m.status!=="open")dcSkip=false;else if(m.you<0&&!dcSkip)return showInvite(DC.room,m.host,null);dcWatch()})},2500)}
 function resumeOffers(){
   const g=store.get("xwdl-net",null);let html="";
   if(liveSaved(g)&&!MULTI)html=`<div class="resume"><p>You have an online game in progress (code ${esc(g.code)})</p><button class="go me" id="resG">Rejoin</button><button class="ghost" id="resX" style="width:100%;margin-top:6px;min-height:38px">Forget it</button></div>`;
@@ -1011,6 +1016,7 @@ function resumeOffers(){
 }
 $("startBtn").onclick=()=>{
   if(MULTI&&mode==="online"&&!DC)mode="easy";
+  if(MULTI&&!mode){const l=$("oppLab");l.textContent=S.mode==="coop"?"Choose a partner first: invite someone, or a bot":"Choose an opponent first: invite someone, or a bot";l.classList.add("need");return}
   try{store.set("xwdl-name",$("n1").value.trim())}catch(e){}
   if(mode!=="online"){netClose();applyGame();return start()}
   if(net==="host"||DC)hostGame();else joinGame();
@@ -1050,7 +1056,7 @@ function showInvite(c,from,g){
   });
   $("n1b").value=$("n1").value;
   $("accBtn").onclick=()=>{$("n1").value=$("n1b").value.trim();store.set("xwdl-name",$("n1").value);mode="online";joinGame(c)};
-  $("decBtn").onclick=()=>{declineInvite(c);if(DC){netClose();setTimeout(showSetup,1800)}};
+  $("decBtn").onclick=()=>{declineInvite(c);if(DC){dcSkip=true;netClose();setTimeout(showSetup,1800)}};
   $("invTut").onclick=()=>openTut(()=>$("invite").classList.add("show"));
   closeAll();$("invite").classList.add("show");
 }
