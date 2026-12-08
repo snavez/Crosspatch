@@ -893,6 +893,7 @@ function dcWait(m){
       <p class="note" style="margin-top:10px">${describe(S).map(esc).join(" · ")}</p><div class="status" id="hostStatus">Nobody's taken the bait yet…</div><p class="note" id="expNote"></p>`);
     $("dcInv").onclick=()=>{DC.sdk.commands.openInviteDialog().catch(()=>{$("dcInv").textContent="Couldn't open Discord's invite box"})};
     $("dcGo").onclick=()=>{$("dcGo").disabled=true;send({t:"start"})};
+    if(ps.length<2)$("dcInv").click(); // nobody's in yet: go straight to Discord's invite box (friends, DMs or a channel)
   }
   $("dcWho").innerHTML=who(m);const go=$("dcGo");go.hidden=max<=2;go.disabled=ps.length<2;go.textContent=ps.length<2?"Start (waiting for someone to join)":`Start with ${ps.length} players`;
   if(ps.length>(dcWait.n||1)&&ps.length>1)alertMe(`${ps[ps.length-1]} joined`,"Tap Start when everyone's in.");dcWait.n=ps.length;
@@ -1002,7 +1003,7 @@ function syncSetup(){
   if(MULTI){$("netWrap").hidden=true;$("codeWrap").hidden=true;$("sumBox").hidden=false;const ob=document.querySelector('#modeSeg [data-v="online"]');ob.textContent="Invite someone";ob.hidden=!DC;document.querySelector('#modeSeg [data-v="pass"]').hidden=true;$("startBtn").textContent="Start game"}
   syncSettings();
 }
-function showSetup(){closeAll();$("end").classList.remove("show");if(MULTI)mode="";resumeOffers();syncSetup();$("setup").classList.add("show");if(DC)dcWatch()}
+function showSetup(){closeAll();$("end").classList.remove("show");if(MULTI&&mode!=="easy"&&mode!=="hard")mode=DC?"online":"";resumeOffers();syncSetup();$("setup").classList.add("show");if(DC)dcWatch()}
 // in Discord, while you're on the setup screen, watch this call's room: if someone else starts a game, show their invitation
 let dcWatchT=null,dcSkip=false; // dcSkip: you turned down the game that's open now, so don't keep offering it
 function dcWatch(){clearTimeout(dcWatchT);dcWatchT=setTimeout(()=>{if(!DC||!shown("setup")||NET)return;
