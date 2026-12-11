@@ -68,7 +68,7 @@ export class Room {
   constructor(state, io) {
     this.st = state || null; this.io = io;
     // rooms saved before multiplayer: seats were [host, guest|null] and there was no max
-    if (this.st) { this.st.seats = (this.st.seats || []).filter(Boolean); this.st.max = this.st.max || 2; }
+    if (this.st) { this.st.seats = (this.st.seats || []).filter(Boolean); this.st.max = this.st.max || 2; this.st.wait = this.st.wait || []; }
   }
   now() { return this.io.now(); }
   save() { this.io.save(this.st); this.schedule(); }
@@ -78,6 +78,16 @@ export class Room {
     if (meta.tok) return this.st.seats.findIndex(x => x && x.token === meta.tok);
     return meta.seat == null ? -1 : meta.seat; // sockets opened before this version
   }
+  // Discord rooms (up to 5 seats) are run by the host; two-player invite games are run by both players
+  dc() { return !!this.st && this.st.max > 2; }
+  // who's running the room: the host, or if the host has gone, the first player still here
+  lead() {
+    if (!this.st || !this.st.seats.length) return 0;
+    const on = this.present(), i = on.findIndex(Boolean);
+    return on[0] || i < 0 ? 0 : i;
+  }
+  // may this seat make the room's decisions (start, settings, keep playing / show words, play again)?
+  leads(seat) { return !this.dc() || seat === this.lead(); }
 
   // ---------- connections ----------
   connect(sock, p, attach) {
@@ -87,7 +97,7 @@ export class Room {
       if (!st) return bye({ t: "info", status: "none" });
       // you: which seat the asker already holds (-1 if none), so a returning player rejoins instead of being invited to their own game
       return bye({ t: "info", you: tok ? st.seats.findIndex(x => x && x.token === tok) : -1, status: st.phase === "lobby" ? (this.now() > st.exp ? "expired" : "open") : st.phase === "expired" ? "expired" : "busy",
-        host: st.seats[0] ? st.seats[0].name : "", settings: st.settings, players: st.seats.map(x => x.name), max: st.max });
+        host: st.seats[0] ? st.seats[0].name : "", settings: st.settings, players: st.seats.map(x => x.name), max: st.max, waiting: (st.wait || []).length });
     }
     if (mode === "decline") {
       if (st && st.phase === "lobby") { st.declined.push(clean(p.name) || "Your opponent"); this.save(); this.broadcast(); }
@@ -97,12 +107,19 @@ export class Room {
     if (mode === "create") {
       // a finished game's room can be reused by any of its players (Discord games keep one room per call)
       const mine = st && st.seats.some(x => x && x.token === tok);
+      // ...but in a Discord room, while others are still on the results screen, only the host (who brings them along into the new lobby)
+      let along = [];
+      if (st && st.phase === "over" && mine && st.max > 2) {
+        const on = this.present(), live = t => this.io.list().some(({ sock, meta }) => meta && meta.tok === t && (sock.readyState === undefined || sock.readyState === 1));
+        along = st.seats.filter((x, i) => on[i] && x.token !== tok).concat(st.wait.filter(w => live(w.token)));
+        if (along.length && st.seats[this.lead()].token !== tok) return bye({ t: "taken" });
+      }
       if (st && st.phase !== "expired" && !(st.phase === "over" && (mine || this.now() - st.touched > 3600e3)) && (!st.seats[0] || st.seats[0].token !== tok)) return bye({ t: "taken" });
       if (!st || !st.seats[0] || st.seats[0].token !== tok || st.phase === "over" || st.phase === "expired") {
-        const code = clean(p.code, 93);
+        const code = clean(p.code, 93), max = code.startsWith("dc-") ? MAX_DISCORD : 2;
         this.st = { code, created: this.now(), touched: this.now(), exp: this.now() + INVITE_MS, phase: "lobby",
-          settings: parseSettings(p.s), seats: [{ token: tok, name: clean(p.name) || "Someone" }], max: code.startsWith("dc-") ? MAX_DISCORD : 2,
-          declined: [], game: null, gid: 0 };
+          settings: parseSettings(p.s), seats: [{ token: tok, name: clean(p.name) || "Someone" }].concat(along).slice(0, max), max,
+          declined: [], game: null, gid: 0, wait: [] };
       }
       attach({ seat: 0, tok }); this.save(); this.broadcast(); return;
     }
@@ -111,6 +128,13 @@ export class Room {
       const seat = st.seats.findIndex(x => x && x.token === tok);
       if (seat >= 0) { attach({ seat, tok }); this.broadcast(); return; }
       if (st.phase === "expired" || (st.phase === "lobby" && this.now() > st.exp)) return bye({ t: "expired" });
+      // Discord rooms: someone who arrives mid-game, or on the results screen, waits for the next game
+      if (st.phase !== "lobby" && st.max > 2) {
+        const w = st.wait.findIndex(x => x.token === tok);
+        if (w < 0 && st.seats.length + st.wait.length >= st.max) return bye({ t: "full" });
+        if (w < 0) st.wait.push({ token: tok, name: clean(p.name) || "Guest" });
+        attach({ seat: -1, tok }); this.save(); this.broadcast(); return;
+      }
       if (st.phase !== "lobby" || st.seats.length >= st.max) return bye({ t: "full" });
       st.seats.push({ token: tok, name: clean(p.name) || "Guest" });
       attach({ seat: st.seats.length - 1, tok });
@@ -126,10 +150,15 @@ export class Room {
     if (!d || typeof d !== "object") return;
     if (d.t === "hb") return this.tx(sock, { t: "hb" });
     const st = this.st, seat = this.seatOf(meta);
+    if (st && seat < 0 && d.t === "leave" && meta && meta.tok) { // leaving the queue for the next game
+      const w = st.wait.findIndex(x => x.token === meta.tok); if (w >= 0) { st.wait.splice(w, 1); this.save(); this.broadcast(); } return;
+    }
     if (st && st.phase === "lobby" && seat >= 0) {
       if (d.t === "cancel" && seat === 0) { st.phase = "expired"; this.save(); return; }
       if (d.t === "leave" && seat > 0) { st.seats.splice(seat, 1); this.save(); this.broadcast(); return; }
-      if (d.t === "start" && seat === 0 && st.seats.length >= 2) return this.newGame(st.settings.starter);
+      if (d.t === "start" && seat === this.lead() && st.seats.length >= 2) return this.newGame(st.settings.starter);
+      // Discord rooms: the host can change the settings while people gather
+      if (d.t === "set" && this.dc() && seat === this.lead()) { st.settings = parseSettings(d.s); this.save(); this.broadcast(); return; }
       return;
     }
     if (!st || !st.game || seat < 0) return;
@@ -137,14 +166,15 @@ export class Room {
     st.touched = this.now();
     if (d.t === "guess") return this.guess(seat, String(d.slot || ""), String(d.w || "").toLowerCase(), sock);
     if (d.t === "ready" && st.phase === "ready") { g.ready[seat] = true; if (g.ready.every(Boolean) && !g.goAt) g.goAt = this.now() + 3000; this.save(); return this.broadcast(); }
+    if ((d.t === "keep" || d.t === "reveal" || d.t === "again") && !this.leads(seat)) return;
     if (d.t === "keep" && st.phase === "won") { st.phase = "bonus"; g.msg = "Bonus round: the winner is locked, but words still count."; this.startTurn(); this.save(); return this.broadcast(); }
     if (d.t === "reveal" && (st.phase === "won" || st.phase === "bonus")) { this.finish(); return; }
-    if (d.t === "again" && st.phase === "over") { this.newGame((g.starter + 1) % st.seats.length); return; }
+    if (d.t === "again" && st.phase === "over") return this.again();
     // between games: with two players either one proposes new settings and the other accepts or declines;
     // with more, the host just changes them
     if (d.t === "propose" && st.phase === "over") {
       const x = parseSettings(d.s), s = { spell: x.spell, timer: x.timer, diff: x.diff, mode: x.mode };
-      if (n > 2) { if (seat !== 0) return; Object.assign(st.settings, s); st.proposal = null; st.answer = { by: 0, ok: true, s }; }
+      if (this.dc()) { if (seat !== this.lead()) return; Object.assign(st.settings, s); st.proposal = null; st.answer = { by: 0, ok: true, s }; }
       else { st.proposal = { from: seat, s }; st.answer = null; }
       this.save(); return this.broadcast();
     }
@@ -153,10 +183,22 @@ export class Room {
   }
 
   // ---------- the game ----------
+  // the next game. Discord rooms first drop anyone who has left and deal in whoever's been waiting;
+  // with fewer than two left, the room goes back to the lobby for more to join
+  again() {
+    const st = this.st, g = st.game;
+    if (!this.dc()) return this.newGame((g.starter + 1) % st.seats.length);
+    const on = this.present(), here = st.seats.filter((x, i) => on[i]);
+    const waiting = st.wait.filter(w => this.io.list().some(({ sock, meta }) => meta && meta.tok === w.token && (sock.readyState === undefined || sock.readyState === 1)));
+    const stayed = here.length === st.seats.length;
+    st.seats = here.concat(waiting).slice(0, st.max); st.wait = [];
+    if (st.seats.length < 2) { st.phase = "lobby"; st.game = null; st.exp = this.now() + INVITE_MS; st.declined = []; this.save(); return this.broadcast(); }
+    this.newGame(stayed && !waiting.length ? (g.starter + 1) % st.seats.length : 0);
+  }
   newGame(starter) {
     const st = this.st, s = st.settings, n = st.seats.length;
     if (!(starter >= 0 && starter < n)) starter = 0;
-    st.gid++; st.proposal = null; st.answer = null;
+    st.gid++; st.proposal = null; st.answer = null; st.wait = st.wait || [];
     st.game = { gid: st.gid, ans: makeGrid(s.spell), known: {}, kt: {}, tc: 0, solved: {}, turn: starter, starter,
       P: st.seats.map(() => ({ pts: 0, bank: BANK, h: EMPTY(), teals: 0, out: false })), ready: st.seats.map(() => false), goAt: 0, deadline: 0, turnStart: 0,
       winner: null, shared: null, tb: false, flag: false, mv: 0, fresh: [], msg: `${st.seats[starter].name} to start.`, goneAt: 0,
@@ -167,7 +209,10 @@ export class Room {
   }
   timed() { return this.st.settings.timer !== "0"; }
   // the next player round the table who is still in the game
-  next() { const g = this.st.game, n = g.P.length; for (let i = 1; i <= n; i++) { const t = (g.turn + i) % n; if (!g.P[t].out) return t; } return g.turn; }
+  // (with three or more, someone who's already had a turn skipped for being away is passed over at once until they're back)
+  next() { const g = this.st.game, n = g.P.length, on = this.present(); for (let i = 1; i <= n; i++) { const t = (g.turn + i) % n; if (!g.P[t].out && !(g.P[t].gone && !on[t])) return t; } return g.turn; }
+  // a player out of the running: out of time, or gone from a game of three or more
+  gone(i, on) { const p = this.st.game.P[i]; return p.out || (p.gone && !on[i]); }
   startTurn() {
     const g = this.st.game; g.turnStart = this.now(); g.goneAt = 0;
     if (!this.timed() || this.st.phase !== "play") { g.deadline = 0; return; }
@@ -192,7 +237,8 @@ export class Room {
   // With two players that's exactly "first to three".
   clinched(seat) {
     const g = this.st.game, rem = IDS.filter(s => g.solved[s] === undefined).length;
-    return g.P.every((p, i) => i === seat || g.P[seat].pts > p.pts + (p.out ? 0 : rem));
+    const on = this.present();
+    return g.P.every((p, i) => i === seat || g.P[seat].pts > p.pts + (this.gone(i, on) ? 0 : rem));
   }
   // battle, board full and nobody clinched: most words; a tie goes to whoever uncovered the most teals; then it's shared
   decide() {
@@ -244,15 +290,17 @@ export class Room {
   }
   // three or more players: someone who has left mustn't hold everyone up, so their turn is skipped after a minute
   skipGone() {
-    const g = this.st.game; this.spend();
+    const g = this.st.game; this.spend(); g.P[g.turn].gone = true;
     g.msg = `${this.st.seats[g.turn].name} is away: turn skipped`; g.mv++; g.fresh = []; this.pass();
   }
   watchGone() {
     const st = this.st, g = st && st.game;
     if (!g || g.P.length < 3 || !(st.phase === "play" || st.phase === "bonus")) return;
-    const gone = !this.present()[g.turn];
-    if (gone && !g.goneAt) { g.goneAt = this.now(); this.save(); }
-    else if (!gone && g.goneAt) { g.goneAt = 0; this.save(); }
+    const on = this.present(), gone = !on[g.turn];
+    let ch = false; g.P.forEach((p, i) => { if (p.gone && on[i]) { p.gone = false; ch = true; } }); // back again
+    if (gone && !g.goneAt) { g.goneAt = this.now(); ch = true; }
+    else if (!gone && g.goneAt) { g.goneAt = 0; ch = true; }
+    if (ch) this.save();
   }
 
   // ---------- clocks (one alarm drives everything) ----------
@@ -291,7 +339,7 @@ export class Room {
     const st = this.st, g = st.game, s = st.settings, now = this.now();
     if (st.phase === "lobby" || st.phase === "expired" || !g)
       return { t: "lobby", code: st.code, phase: st.phase, exp: st.exp, left: Math.max(0, Math.ceil((st.exp - now) / 1000)), declined: st.declined, settings: s,
-        host: st.seats[0] ? st.seats[0].name : "", you: seat, players: st.seats.map(x => x.name), max: st.max };
+        host: st.seats[this.lead()] ? st.seats[this.lead()].name : "", lead: this.lead(), you: seat, players: st.seats.map(x => x.name), max: st.max };
     const n = g.P.length, rel = v => (v == null ? null : (v - seat + n) % n), order = g.P.map((_, i) => (seat + i) % n);
     const vis = this.seen(), known = {}, ks = {}, kl = {};
     for (const k in vis) { known[k] = vis[k].ch; ks[k] = vis[k].st; if (vis[k].left != null) kl[k] = Math.round(vis[k].left); }
@@ -304,7 +352,7 @@ export class Room {
       memory: s.diff !== "normal", fade: s.diff === "insane", flag: g.flag, phase: st.phase,
       left: live ? Math.max(0, Math.ceil((g.deadline - now) / 1000)) : null,
       turn: rel(g.turn), known, ks, kl, solved, winner: rel(g.winner), shared: g.shared ? g.shared.map(rel) : null, tb: !!g.tb,
-      ready: order.map(i => g.ready[i]), n, seat, host: rel(0),
+      ready: order.map(i => g.ready[i]), n, seat, host: rel(this.dc() ? this.lead() : 0), dc: this.dc(), waiting: st.wait.map(x => x.name),
       count: st.phase === "ready" && g.goAt ? Math.max(1, Math.ceil((g.goAt - now) / 1000)) : 0,
       settings: { spell: s.spell, timer: s.timer, diff: s.diff, mode: s.mode },
       coop: !!g.coop, turns: g.left, team: g.team,
@@ -313,13 +361,18 @@ export class Room {
       msg: g.msg, mv: g.mv, fresh: g.fresh, ans: over ? g.ans : null,
       // away: with two, whether the other player is connected; with more, whether the player whose turn it is has gone
       away: n === 2 ? !on[(seat + 1) % 2] : g.turn !== seat && !on[g.turn], here: order.map(i => on[i]),
-      P: order.map(i => ({ name: st.seats[i] ? st.seats[i].name : "?", pts: g.P[i].pts, h: i === seat || share ? g.P[i].h : null, bank: bankOf(i), teals: g.P[i].teals || 0, out: !!g.P[i].out })),
+      P: order.map(i => ({ name: st.seats[i] ? st.seats[i].name : "?", gone: !!g.P[i].gone && !on[i], pts: g.P[i].pts, h: i === seat || share ? g.P[i].h : null, bank: bankOf(i), teals: g.P[i].teals || 0, out: !!g.P[i].out })),
     };
   }
   tx(sock, m) { try { sock.send(JSON.stringify(m)); } catch (e) {} }
   broadcast() {
     if (!this.st) return;
     this.watchGone();
-    for (const { sock, meta } of this.io.list()) { const s = this.seatOf(meta); if (s >= 0) this.tx(sock, this.view(s)); }
+    for (const { sock, meta } of this.io.list()) {
+      const s = this.seatOf(meta); if (s >= 0) { this.tx(sock, this.view(s)); continue; }
+      const st = this.st, w = meta && meta.tok ? (st.wait || []).findIndex(x => x.token === meta.tok) : -1;
+      if (w >= 0) this.tx(sock, { t: "lobby", phase: "next", code: st.code, settings: st.settings, host: st.seats[this.lead()] ? st.seats[this.lead()].name : "",
+        you: -1, players: st.seats.map(x => x.name), waiting: st.wait.map(x => x.name), max: st.max, over: st.phase === "over" });
+    }
   }
 }

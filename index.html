@@ -54,8 +54,8 @@ h1{font-size:22px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.02e
 .score.many{display:flex;gap:4px}.score.many .goal{flex:none;padding:0 4px}
 .score.many .pl{flex:1 1 0;min-width:0;flex-direction:column;align-items:stretch;padding:1px 6px;font-size:12px;line-height:1.15}
 .score.many .pl>span:first-child{display:block}.score.many .pl .ln{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
-.score.many .pl b{font-size:17px}.score.many .pl .clock{font-size:11px}.pl.out{text-decoration:line-through;opacity:.35}
-#oppLab.need{color:var(--bad)}
+.score.many .pl b{font-size:17px}.score.many .pl .clock{font-size:11px}.pl.out{text-decoration:line-through;opacity:.35}.pl.gone{opacity:.35;border-style:dashed}
+#oppLab.need,#gameNote.need{color:var(--bad)}#gameNote.need{font-weight:700}
 .tl{font-size:11px;font-weight:800;color:var(--mute);display:inline-flex;align-items:center;gap:2px}.tl i{width:8px;height:8px;background:var(--g);border-radius:2px;display:inline-block}
 .pl .clock{font-size:13px;color:var(--mute)}
 .turnbar{flex:none;display:flex;justify-content:center;align-items:center;gap:10px;min-height:36px;border-radius:10px;margin:5px 0 2px;font-weight:900;font-size:15px;background:var(--key);color:var(--mute);transition:background .25s,color .25s}
@@ -131,14 +131,21 @@ body.counting #tools{visibility:hidden}  /* no header buttons during the 3-2-1 c
 @media (max-height:620px){.k{--kh:36px;font-size:14px}#hist{max-height:27px}#input .t{height:30px;font-size:17px}h1{font-size:18px}.ghost{min-height:30px}.icon{width:30px}.pl{font-size:13px}.pl b{font-size:17px}.turnbar{min-height:28px;margin:3px 0 1px}.priv h2{display:none}.msg{font-size:12px;min-height:18px}}
 @media (max-height:540px){.k{--kh:32px}#hist{max-height:22px}#hist .row{margin-bottom:2px}#hist .t{height:19px;font-size:11px}}
 /* wide but short screens (Discord on a computer, landscape tablets): grid on the left; guesses, typing row and keyboard on the right */
-@media (max-height:700px) and (min-width:760px) and (min-aspect-ratio:4/3){
+@media (max-height:700px) and (min-width:560px) and (min-aspect-ratio:6/5){
   .app{max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:20px}
   header,.score,.turnbar,.msg{grid-column:1/-1}
   .stage{grid-column:1;grid-row:5/7;min-height:0}
   .priv{grid-column:2;grid-row:5;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end;min-height:0;max-width:420px}
   #hist{max-height:none;flex:0 1 auto;min-height:0}#hist .t{height:28px;font-size:14px}#hist .row{margin-bottom:4px}
   .kb{grid-column:2;grid-row:6;margin-bottom:4px}
+  .finpanel{grid-column:2;grid-row:5/7;align-self:center;margin:0 auto}
 }
+/* short screens (Discord with chat open): tighter cards so the lobby and settings fit with little or no scrolling */
+@media (max-height:560px){
+  .ov{padding:8px}.card{padding:12px 14px}.terms{gap:4px;margin:6px 0 2px}.terms li{padding:4px 10px;font-size:14px}
+  .ov .go{min-height:40px;margin-top:8px}.ov .note{margin-top:4px}
+}
+@media (max-height:560px) and (min-width:560px){.ov .card{max-width:520px}#dcWho .terms{grid-template-columns:1fr 1fr}}
 @media (min-height:820px) and (min-width:700px){#hist{max-height:min(34vh,340px)}#hist .t,#input .t{height:38px;font-size:18px}}
 </style>
 <div class="kb" id="kb"></div>
@@ -159,6 +166,7 @@ body:has(.finpanel.over.show) .turnbar,body:has(.finpanel.over.show) .msg,.finpa
 .c.rv{background:var(--cell);color:var(--mute);border:2px dashed var(--mute)}
 .pl.champ{opacity:1;border-color:var(--c);animation:champ 1.2s ease-in-out infinite alternate}
 @keyframes champ{from{box-shadow:0 0 0 0 var(--c)}to{box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 35%,transparent)}}
+#tip{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;display:flex;gap:8px;align-items:center;padding:8px 10px 8px 12px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;line-height:1.3;max-width:520px;margin:0 auto}#tip button{flex:none;background:none;border:2px solid currentColor;border-radius:8px;color:inherit;font-weight:800;padding:2px 10px;min-height:30px}
 #fw{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:4;image-rendering:pixelated}
 @media (prefers-reduced-motion:reduce){.pl.champ{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 35%,transparent)}}
 </style>
@@ -178,7 +186,7 @@ body:has(.finpanel.over.show) .turnbar,body:has(.finpanel.over.show) .msg,.finpa
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{flex:1;min-height:44px;border:2px solid var(--line);border-radius:8px;background:none;font-weight:700;font-size:14px;padding:6px}
 .seg button.on{background:var(--ink);color:var(--bg)}
-.seg.off{opacity:.45;pointer-events:none}
+.seg.off{opacity:.45;cursor:not-allowed}.seg.off button{cursor:not-allowed}
 .card input{width:100%;font:inherit;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .go{width:100%;margin-top:14px;min-height:50px;border:none;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:900;font-size:18px}
 .go.alt{background:none;color:var(--ink);border:3px solid var(--line)}
@@ -194,6 +202,7 @@ body:has(.finpanel.over.show) .turnbar,body:has(.finpanel.over.show) .msg,.finpa
 .terms{list-style:none;padding:0;margin:8px 0 4px;display:grid;gap:6px}
 .terms li.chg{background:color-mix(in srgb,var(--me) 14%,var(--bg));box-shadow:inset 4px 0 0 var(--me)}
 .terms li{padding:8px 12px;border-radius:8px;background:var(--bg);font-weight:700;font-size:15px}
+.linkish{background:none;border:none;padding:0;color:var(--me);font-weight:800;text-decoration:underline;font-size:inherit;min-height:0}
 .status{margin-top:12px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:14px;background:var(--bg)}
 .status.no{background:color-mix(in srgb,var(--opp) 15%,var(--cell));color:var(--ink)}
 .resume{margin-bottom:12px;padding:12px;border-radius:10px;border:2px solid var(--me)}
@@ -547,10 +556,10 @@ function render(){guardBack();
 }
 // one player's chip in a 3-to-5 player game: name, then words won and teals uncovered (the tiebreak)
 function chip(p,i){const live=G.phase==="play"||G.phase==="bonus",champ=!G.coop&&(G.winner===i||(G.shared||[]).includes(i))&&G.phase!=="bonus";
-  return `<div class="pl ${i===G.turn&&live?"on":""} ${champ?"champ":""} ${p.out?"out":""}" id="pl${i}" style="--c:${p.c}" title="${esc(p.name)}${i===0?" (you)":""}"><span class="nm">${esc(p.name)}</span>
+  return `<div class="pl ${i===G.turn&&live?"on":""} ${champ?"champ":""} ${p.out?"out":""} ${p.gone?"gone":""}" id="pl${i}" style="--c:${p.c}" title="${esc(p.name)}${i===0?" (you)":""}"><span class="nm">${esc(p.name)}</span>
     <span class="ln">${G.coop?"":`<b>${p.pts}</b>`}<span class="tl" title="Teals uncovered"><i></i>${p.teals||0}</span>${bank&&i!==G.turn?`<span class="clock">${fmt(Math.max(0,p.bank))}</span>`:""}</span></div>`}
 // "you're next" / "you're up in 3" while someone else guesses
-function upNext(){const n=G.P.length;let k=0;for(let i=1;i<=n;i++){const t=(G.turn+i)%n;if(G.P[t].out)continue;k++;if(t===0)break}
+function upNext(){const n=G.P.length;let k=0;for(let i=1;i<=n;i++){const t=(G.turn+i)%n;if(G.P[t].out||G.P[t].gone)continue;k++;if(t===0)break}
   return G.P[0].out||G.turn===0?"":` · you're ${k===1?"next":"up in "+k}`}
 function lab(s){return `<button class="lab ${s===G.sel?"sel":""} ${G.solved[s]!==undefined?"done":""}" data-s="${s}">${s}</button>`}
 
@@ -697,16 +706,16 @@ function winCard(){
   const left=IDS.filter(s=>G.solved[s]===undefined).length;
   $("endT").textContent=title();
   $("endR").textContent=`${left} word${left>1?"s":""} still hidden. Keep playing to add them to the tally (the win is locked in), or show them now.`;
-  $("againBtn").textContent="Show all words";$("keepBtn").hidden=false;$("logBtn").hidden=true;$("chgBtn").hidden=true;
+  $("againBtn").textContent="Show all words";$("againBtn").hidden=false;$("keepBtn").hidden=false;$("logBtn").hidden=true;$("chgBtn").hidden=true;
   $("end").classList.remove("over");$("end").classList.add("show");fireworks(false);
 }
 function endGame(){
   G.phase="over";if(NET!=="srv")stopClock();
-  busy=false;thinking=false;$("keepBtn").hidden=true;$("againBtn").textContent="Play again";$("giveBtn").hidden=true;
+  busy=false;thinking=false;$("keepBtn").hidden=true;$("againBtn").textContent="Play again";$("againBtn").hidden=false;$("giveBtn").hidden=true;
   const un=IDS.filter(s=>G.solved[s]===undefined).length;
   $("endT").textContent=title();
   $("endR").textContent=(G.P.length>2&&!G.coop?[...G.P].sort((a,b)=>b.pts-a.pts||(b.teals||0)-(a.teals||0)).map(p=>`${p.name} ${p.pts}`).join(" · ")+". ":"")+(un?`Dashed squares are the letters nobody found.`:`Every word cracked.`);
-  $("logBtn").hidden=false;$("chgBtn").hidden=NET==="srv"&&G.P.length>2&&G.host!==0; // with 3 or more, the host sets up the next game
+  $("logBtn").hidden=false;$("chgBtn").hidden=NET==="srv"&&(G.dc||G.P.length>2)&&G.host!==0; // in Discord, the host sets up the next game
   $("end").classList.add("over","show");render();showProposal();if(!G.coop||G.team)fireworks(true);
 }
 // ---- changing settings between online games ----
@@ -716,6 +725,16 @@ function changeLines(ns,old){const a=describe(ns),b=old?describe(old):[];return 
 function showProposal(){
   if(!G||NET!=="srv")return;
   const p=G.proposal,a=G.answer,st=$("propStatus"),opp=G.P[1].name;
+  if(G.dc){ // Discord: the host (or whoever's taken over) makes the calls; everyone else sees what's happening
+    const lead=G.host===0,hn=(G.P[G.host]||{}).name||"The host",w=G.waiting||[],end=G.phase==="won"||G.phase==="over";
+    if(G.phase==="won"){$("keepBtn").hidden=!lead;$("againBtn").hidden=!lead}
+    if(G.phase==="over"){$("againBtn").hidden=!lead;$("chgBtn").hidden=!lead}
+    $("prop").classList.remove("show");
+    let t="";
+    if(G.phase==="won"&&!lead)t=`${hn} chooses: keep playing for the final tally, or show the words now.`;
+    if(G.phase==="over"){if(a)t=a.mine?"New settings saved for the next game.":`${hn} changed the settings for the next game.`;if(!lead)t+=(t?" ":"")+`Waiting for ${hn} to start the next game. Want different settings? Ask them in the chat.`}
+    if(w.length&&end)t+=(t?" ":"")+`${w.join(", ")} will join the next game.`;
+    st.hidden=!t;st.textContent=t;st.className="status";return}
   if(G.P.length>2){$("prop").classList.remove("show");const t=a?(a.mine?"New settings saved for the next game.":`${(G.P[G.host]||{}).name||"The host"} changed the settings for the next game.`):"";st.hidden=!t;st.textContent=t;st.className="status";return}
   if(p&&!p.mine&&G.phase==="over"){$("propT").textContent=`${opp} wants to change the settings for your next game. Highlighted lines are what would change.`;$("propList").innerHTML=changeLines(p.s,G.settings);$("prop").classList.add("show")}
   else $("prop").classList.remove("show");
@@ -746,6 +765,7 @@ const LOOP=/[?&]loop/.test(location.search);
 const MULTI=DISCORD||(LOOP&&/[?&]dc=/.test(location.search));
 const INVITE_MIN=15;
 let seated=false; // in a Discord lobby, sitting in someone else's game until they start it
+let dcLast=null,dcLob=null; // inside Discord, the lobby you're in right now (who leads it, its settings), so the settings screen knows who may change them
 let ws=null,wsWant=false,retryT=null,retries=0,lastMsg=0,beat=null,netCode="",myToken="",lastMv=-1,hosting=false,waitTick=null;
 const randTok=()=>Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);
 const settingsStr=()=>[S.spell,S.timer,S.diff[0],S.starter,S.mode==="coop"?"c":"b"].join("-");
@@ -792,13 +812,18 @@ $("waitX").onclick=()=>{if(hosting)send({t:"cancel"});else if(seated)send({t:"le
 const stopWith=(t,html)=>{wsClose();store.del("xwdl-net");waitCard(t,html)};
 function onSrv(m){
   if(m.t==="hb"||m.t==="ok")return;
+  if(m.t==="lobby"&&DC)dcLast=m;
+  if(m.t==="lobby"&&m.phase==="next")return dcNext(m);
   if(m.t==="lobby"){if(m.phase==="expired")return stopWith(DC&&m.you>0?"Game called off":"Invite expired",DC&&m.you>0?`<p>${esc(m.host||"The host")} didn't start the game. You can start one yourself.</p>`:`<p>Nobody accepted within ${INVITE_MIN} minutes. Start a new game to send a fresh invite.</p>`);
-    if(DC&&m.you>0){hosting=false;return dcSeated(m)}
-    if(DC&&!hosting&&!(m.you===0))return showInvite(DC.room,m.host,null);return showInviteWait(m)}
-  if(m.t==="view"){const first=!G||G.gid!==m.gid;seated=false;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
+    if(DC){dcLob=m.you>=0?m:null;const lead=Number.isInteger(m.lead)?m.lead:0;
+      if(m.you>=0&&m.you===lead){seated=m.you>0;return dcWait(m)} // your game, or you've taken over from a host who left
+      if(m.you>0){hosting=false;return dcSeated(m)}
+      if(!hosting)return showInvite(DC.room,m.host,null)}
+    return showInviteWait(m)}
+  if(m.t==="view"){const first=!G||G.gid!==m.gid;seated=false;dcLob=dcLast=null;if(hosting&&first&&!G)alertMe(`${m.P[1].name} accepted!`,"Your duel has started.");store.set("xwdl-net",{code:netCode,token:myToken,t:Date.now(),over:m.phase==="over"});return onView(m)}
   if(m.t==="taken"&&DC){wsClose();NET=null;hosting=false;return dcLobby()} // someone else got in first: show their game instead
   if(m.t==="taken"){netCode=[0,0,0,0].map(()=>pick([...CODECH])).join("");return wsOpen({mode:"create",code:netCode,token:myToken,name:$("n1").value.trim(),s:settingsStr()})}
-  if(m.t==="full")return stopWith("Game in progress",DC?"<p>This game is full, or it has already started. You can play a bot meanwhile, and join the next one.</p>":"<p>That game already has two players.</p>");
+  if(m.t==="full")return stopWith("Game in progress",DC?"<p>A game is under way here and every seat for the next one is taken. You can play a bot meanwhile.</p>":"<p>That game already has two players.</p>");
   if(m.t==="expired")return stopWith("Invite expired","<p>This invitation has run out. Ask them to send a new one.</p>");
   if(m.t==="nogame")return stopWith("No such game",`<p>There's no game with the code ${esc(netCode)}. Check the code, or ask for a new invite.</p>`);
 }
@@ -879,25 +904,28 @@ function dcLobby(){
     if(!m)return showSetup();
     if(m.you>=0&&(m.status==="open"||m.status==="busy")){mode="online";joinGame(DC.room);hosting=m.you===0&&m.status==="open";return} // back to my seat
     if(m.status==="open")return showInvite(DC.room,m.host,null);
-    if(m.status==="busy"){showSetup();return waitCard("Game in progress","<p>A game is already under way here. You can play a bot meanwhile, and start a game here once it's finished.</p>")}
+    if(m.status==="busy"){mode="online";return joinGame(DC.room)} // a game's under way: join the queue for the next one
     showSetup();
   });
 }
 const who=m=>{const ps=Array.isArray(m.players)?m.players.map(x=>String(x).slice(0,12)):[],max=+m.max||2;
   return `<ul class="terms">${ps.map((x,i)=>`<li>${esc(x)}${i===0?" (host)":""}</li>`).join("")}</ul><p class="note">${ps.length} of ${max} seats taken</p>`};
 function dcWait(m){
-  const dec=(m.declined||[]).slice(-1)[0],coop=S.mode==="coop",ps=Array.isArray(m.players)?m.players:[],max=+m.max||2;
+  if(shown("settings"))return; // they're looking at the settings: the lobby redraws when they close them
+  const RS=okSet(m.settings)||S,dec=(m.declined||[]).slice(-1)[0],coop=RS.mode==="coop",ps=Array.isArray(m.players)?m.players:[],max=+m.max||2;
   if(!shown("wait")||!$("dcInv")){
     waitCard(coop?"Getting a team together":"Waiting for players",`<p>Anyone here who opens Crosspatch can ${coop?"join your team":"join in"}${max>2?`, up to ${max} players`:""}.</p><div id="dcWho"></div>
       <button class="go me" id="dcGo" hidden>Start</button><button class="go${max>2?" alt":" me"}" id="dcInv" style="margin-top:8px">Invite someone</button>
-      <p class="note" style="margin-top:10px">${describe(S).map(esc).join(" · ")}</p><div class="status" id="hostStatus">Nobody's taken the bait yet…</div><p class="note" id="expNote"></p>`);
+      <p class="note" style="margin-top:10px"><span id="dcSet"></span> <button class="linkish" id="dcChg">Change</button></p><div class="status" id="hostStatus">Nobody's taken the bait yet…</div><p class="note" id="expNote"></p>`);
+    $("dcChg").onclick=openSettings;
     $("dcInv").onclick=()=>{DC.sdk.commands.openInviteDialog().catch(()=>{$("dcInv").textContent="Couldn't open Discord's invite box"})};
     $("dcGo").onclick=()=>{$("dcGo").disabled=true;send({t:"start"})};
     if(ps.length<2)$("dcInv").click(); // nobody's in yet: go straight to Discord's invite box (friends, DMs or a channel)
   }
   $("dcWho").innerHTML=who(m);const go=$("dcGo");go.hidden=max<=2;go.disabled=ps.length<2;go.textContent=ps.length<2?"Start (waiting for someone to join)":`Start with ${ps.length} players`;
+  $("dcSet").textContent=describe(RS).join(" · ");
   if(ps.length>(dcWait.n||1)&&ps.length>1)alertMe(`${ps[ps.length-1]} joined`,"Tap Start when everyone's in.");dcWait.n=ps.length;
-  if(ps.length>1&&!dec)$("hostStatus").textContent=ps.length===max?"Every seat is taken: starting…":"Start when everyone's in.";
+  $("hostStatus").hidden=ps.length>1&&!dec; // once someone's in, the Start button says it all
   if(dec){const s=$("hostStatus");s.className="status no";s.textContent=`${dec} has declined to acquiesce to your request. Cowardice noted. Someone else may yet step up.`}
   const end=Date.now()+(m.left||0)*1000;
   const upd=()=>{const n=$("expNote");if(n)n.textContent=`This stays open for ${Math.max(0,Math.ceil((end-Date.now())/60000))} more min.`};
@@ -905,9 +933,23 @@ function dcWait(m){
 }
 // sitting in someone else's Discord lobby, waiting for them to start
 function dcSeated(m){
+  if(shown("settings"))return; // they're looking at the settings: the lobby redraws when they close them
   seated=true;
-  if(!shown("wait")||!$("dcWho"))waitCard(`${String(m.host||"Someone").slice(0,12)}'s game`,`<p>You're in. The game starts when ${esc(String(m.host||"the host").slice(0,12))} taps Start.</p><div id="dcWho"></div><p class="note" style="margin-top:10px">${describe(okSet(m.settings)||S).map(esc).join(" · ")}</p>`);
+  const hn=esc(String(m.host||"the host").slice(0,12));
+  if(!shown("wait")||!$("dcSeatT"))waitCard(`${String(m.host||"Someone").slice(0,12)}'s game`,`<p id="dcSeatT"></p><div id="dcWho"></div><p class="note" style="margin-top:10px" id="dcSet"></p><p class="note">Only ${hn} can change the settings: ask them in the chat.</p>`);
+  $("dcSeatT").innerHTML=`You're in. The game starts when ${hn} taps Start.`;
+  $("dcSet").textContent=describe(okSet(m.settings)||S).join(" · ");
   $("dcWho").innerHTML=who(m);$("waitX").textContent="Leave";
+}
+// arrived while a game is under way (or on its results screen): you're queued for the next one
+function dcNext(m){
+  if(shown("settings"))return; // they're looking at the settings: the lobby redraws when they close them
+  seated=true;dcLob=null;const hn=esc(String(m.host||"the host").slice(0,12)),ws=Array.isArray(m.waiting)?m.waiting.map(x=>String(x).slice(0,12)):[];
+  if(!shown("wait")||!$("dcNextT"))waitCard("Game in progress",`<p id="dcNextT"></p><div id="dcWho"></div><p class="note" id="dcQ"></p>`);
+  $("dcNextT").innerHTML=m.over?`This game's just finished. You'll be dealt in when ${hn} starts the next one.`:`You're on the list for the next game. Stay on this screen and you'll be dealt in when ${hn} starts it.`;
+  $("dcWho").innerHTML=`<p class="note">Playing now:</p>`+who({players:m.players,max:m.max}).replace(/<p class="note">.*<\/p>$/,"").replace(" (host)","");
+  $("dcQ").textContent=ws.length>1?`Waiting with you: ${ws.join(", ")}`:"";
+  $("waitX").textContent="Leave";
 }
 function oneShot(code,params,cb){if(!serverReady())return;const s=mkSocket(wsURL(code,params));let done=false;
   s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}done=true;cb(m);try{s.close()}catch(x){}};
@@ -927,9 +969,9 @@ function onView(v){
   const fresh=v.mv!==lastMv?(v.fresh||[]).filter(k=>/^[0-4],[0-4]$/.test(k)):[];lastMv=v.mv;
   Object.assign(G,{known,kexp,solved,turn:okI(v.turn)?v.turn:0,winner:okI(v.winner)?v.winner:undefined,shared:Array.isArray(v.shared)?v.shared.filter(okI):null,tb:!!v.tb,host:okI(v.host)?v.host:0,phase:["ready","play","won","bonus","over"].includes(v.phase)?v.phase:"play",
     ready:P.map((_,i)=>!!(Array.isArray(v.ready)&&v.ready[i])),count:+v.count||0,fresh,ans:v.ans&&typeof v.ans==="object"?v.ans:null,
-    away:false,oppAway:!!v.away,pending:false,flag:!!v.flag,settings:okSet(v.settings),coop:!!v.coop,turns:+v.turns||0,team:v.team===true||v.team===false?v.team:null,
+    away:false,oppAway:!!v.away,pending:false,flag:!!v.flag,dc:!!v.dc,waiting:Array.isArray(v.waiting)?v.waiting.map(x=>String(x).slice(0,12)):[],settings:okSet(v.settings),coop:!!v.coop,turns:+v.turns||0,team:v.team===true||v.team===false?v.team:null,
     proposal:v.proposal&&okSet(v.proposal.s)?{mine:!!v.proposal.mine,s:okSet(v.proposal.s)}:null,answer:v.answer&&okSet(v.answer.s)?{mine:!!v.answer.mine,ok:!!v.answer.ok,s:okSet(v.answer.s)}:null,
-    P:P.map((x,i)=>{x=x||{};return {name:String(x.name||(i?"Them":"You")).slice(0,12),pts:+x.pts||0,h:okH(x.h),bank:+x.bank||0,teals:+x.teals||0,out:!!x.out,
+    P:P.map((x,i)=>{x=x||{};return {name:String(x.name||(i?"Them":"You")).slice(0,12),pts:+x.pts||0,h:okH(x.h),bank:+x.bank||0,teals:+x.teals||0,out:!!x.out,gone:!!x.gone,
       c:i===0?"var(--me)":n===2?"var(--opp)":SEATC[(seat+i)%n],remote:i>0||undefined}})});
   timer=+v.timer||0;bank=!!v.bank;memory=!!v.memory;fade=!!v.fade;busy=false;
   const cnt=o=>IDS.reduce((n,s)=>n+o[s].length,0);
@@ -943,7 +985,7 @@ function onView(v){
   if(G.phase==="ready")showReady();else if(prevPhase==="ready")$("ready").classList.remove("show");
   if(G.phase!==prevPhase){
     if(G.phase==="won")winCard();
-    else if(G.phase==="bonus"){$("end").classList.remove("show");$("keepBtn").hidden=true;$("giveBtn").hidden=false;busy=false;render()}
+    else if(G.phase==="bonus"){$("end").classList.remove("show");$("keepBtn").hidden=true;$("giveBtn").hidden=G.dc&&G.host!==0;busy=false;render()}
     else if(G.phase==="over"&&G.ans){for(const s of IDS)if(typeof G.ans[s]!=="string")G.ans[s]="?????";endGame()}
   }
   prevPhase=G.phase;showProposal();
@@ -960,22 +1002,33 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){clearInte
 
 // ================= setup, settings, invite screens =================
 function segSet(id,v){[...$(id).children].forEach(x=>x.classList.toggle("on",x.dataset.v===String(v)))}
-const seg=(id,fn)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b||$(id).classList.contains("off"))return;segSet(id,b.dataset.v);fn(b.dataset.v)});
+const seg=(id,fn)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if($(id).classList.contains("off")){if($(id).closest("#settings"))nudgeLock();return}segSet(id,b.dataset.v);fn(b.dataset.v)});
 function syncSettings(){
   segSet("modeSet",S.mode||"battle");$("modeNote").textContent=S.mode==="coop"?"Work together to clear the whole board before your turns run out. Harder difficulties give you fewer turns.":MULTI?MULTIWIN:"First to solve three words wins.";
   segSet("spellSeg",S.spell);segSet("timeSeg",S.timer);segSet("diffSeg",S.diff);segSet("startSeg",S.starter);
   segSet("lockSeg",ME.lock?1:0);segSet("themeSeg",ME.theme);segSet("buzzSeg",ME.buzz?1:0);
   $("timeNote").textContent={"0":"Take as long as you like over each guess.","60":"60 seconds for each guess. Run out and you lose that turn.","20":"20 seconds for each guess. Run out and you lose that turn.",bank:"Chess clock: 3 minutes each for the whole game, running only on your own turn. Hit zero and you lose, even if you're ahead."}[S.timer]||"";
   $("diffNote").textContent=(S.mode==="coop"?{normal:"16 turns between you. You see each other's guesses in full.",challenging:"12 turns between you. Each result shows for 6 seconds, then it's gone, and you only see each other's teals.",insane:"10 turns between you. Challenging, plus each teal fades off the board 30 seconds after it's found, unless its word gets solved."}:{normal:"Your earlier guesses at each word stay listed above the keyboard.",challenging:"Each result shows for 6 seconds, then it's gone, keyboard colours too. Only the board's teals stay.",insane:"Challenging, plus each teal fades off the board 30 seconds after it's found, unless its word gets solved. Once it has gone, finding it again brings it back."})[S.diff];
-  const guest=NET==="srv"&&!proposing,live=G&&G.phase!=="over";
-  ["spellSeg","timeSeg","diffSeg"].forEach(id=>$(id).classList.toggle("off",guest));
-  $("startSeg").classList.toggle("off",NET==="srv");
-  $("gameNote").textContent=proposing?(G&&G.P.length>2?`Choose your settings, and tap "Done" to use them for the next game.`:`Choose your settings, and tap "Done" to send them to your opponent for approval.`):guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
+  const guest=NET==="srv"&&!proposing&&!lobbyEdit,live=G&&G.phase!=="over",ask=askHost();
+  ["spellSeg","timeSeg","diffSeg","modeSet"].forEach(id=>$(id).classList.toggle("off",guest));
+  $("startSeg").classList.toggle("off",NET==="srv"&&!lobbyEdit);
+  $("gameNote").classList.remove("need");
+  $("gameNote").textContent=ask?ask:lobbyEdit?"Everyone in the lobby sees these as soon as you tap Done.":proposing?(G&&G.P.length>2?`Choose your settings, and tap "Done" to use them for the next game.`:`Choose your settings, and tap "Done" to send them to your opponent for approval.`):guest?"These were set when this online game was created. Change them between games with the button on the results screen.":live?"Changes apply to your next game.":"In online games, these go out with your invitation.";
   $("introP").textContent=MULTI&&S.mode!=="coop"?"Five hidden words, crossword-style, for 2 to 5 players. Teals are shared; everything else is yours alone. "+MULTIWIN:S.mode==="coop"?`Five hidden words, crossword-style. Co-op: clear the whole board together in ${COOP_TURNS[S.diff]||16} turns.`:"Five hidden words, crossword-style. Teals are shared; everything else is yours alone. First to solve three wins.";
   $("oppLab").textContent=S.mode==="coop"?"Partner":"Opponent";$("oppLab").classList.remove("need");
   $("sumTxt").textContent=[S.mode==="coop"?"Co-op":"Battle",S.spell==="us"?"US":"UK",S.timer==="0"?"No timer":S.timer==="bank"?"Blitz":S.timer+" s turns",{normal:"Normal",challenging:"Challenging",insane:"Insane"}[S.diff],S.starter==0?"You start":"They start"].join(" · ");
 }
 const saveS=()=>{if(!proposing)store.set("xwdl-game",S)};
+// inside Discord the host (or whoever's taken over from them) sets the game up; everyone else is told who to ask
+let lobbyEdit=null; // the host, changing the settings of the lobby they're in: your own saved settings, to put back if needed
+function hostName(){return String(dcLob?dcLob.host||"the host":G&&G.P[G.host]?G.P[G.host].name:"the host").slice(0,12)}
+function askHost(){
+  if(!DC||NET!=="srv"||proposing||lobbyEdit)return "";
+  if(dcLob)return dcLob.you===dcLob.lead?"":`Only ${hostName()} can change the game settings. Ask them in the chat.`;
+  if(G&&G.dc&&G.host!==0)return `Only ${hostName()} can change the game settings, between games. Ask them in the chat.`;
+  return "";
+}
+function nudgeLock(){const n=$("gameNote");n.classList.remove("shake");void n.offsetWidth;n.classList.add("shake");if(askHost())n.classList.add("need")}
 seg("spellSeg",v=>{S.spell=v;saveS();syncSettings()});
 seg("timeSeg",v=>{S.timer=v;saveS();syncSettings()});
 seg("modeSet",v=>{S.mode=v;saveS();syncSettings()});
@@ -985,12 +1038,15 @@ seg("lockSeg",v=>{ME.lock=v==="1";store.set("xwdl-me",ME);if(G){clr();render()}}
 seg("themeSeg",v=>{ME.theme=v;store.set("xwdl-me",ME);themeApply()});
 seg("buzzSeg",v=>{ME.buzz=v==="1";store.set("xwdl-me",ME);if(ME.buzz&&navigator.vibrate)try{navigator.vibrate(60)}catch(e){}});
 let settingsFrom=null;
-function openSettings(){if(shown("settings"))return;settingsFrom=[...document.querySelectorAll(".ov.show")].map(o=>o.id);closeAll();syncSettings();$("settings").classList.add("show")}
+function openSettings(){if(shown("settings"))return;
+  if(DC&&NET==="srv"&&dcLob&&dcLob.you===dcLob.lead&&!lobbyEdit){lobbyEdit={...S};Object.assign(S,okSet(dcLob.settings)||{},{starter:dcLob.settings&&dcLob.settings.starter===0?0:1})}
+  settingsFrom=[...document.querySelectorAll(".ov.show")].map(o=>o.id);closeAll();syncSettings();$("settings").classList.add("show")}
 $("gearBtn").onclick=openSettings;$("sumBtn").onclick=openSettings;
 $("setDone").onclick=()=>{
+  if(lobbyEdit){lobbyEdit=null;store.set("xwdl-game",S);if(dcLob)send({t:"set",s:settingsStr()})}
   if(proposing){const ch=G&&G.settings&&(S.spell!==G.settings.spell||S.timer!==G.settings.timer||S.diff!==G.settings.diff||(S.mode||"battle")!==G.settings.mode);
     if(ch)send({t:"propose",s:settingsStr()});Object.assign(S,proposing);proposing=null}
-  $("settings").classList.remove("show");(settingsFrom||[]).forEach(id=>$(id).classList.add("show"));settingsFrom=null;syncSettings();if(G)render()};
+  $("settings").classList.remove("show");(settingsFrom||[]).forEach(id=>$(id).classList.add("show"));settingsFrom=null;syncSettings();if(DC&&NET==="srv"&&dcLast&&shown("wait"))onSrv(dcLast);if(G)render()};
 
 seg("modeSeg",v=>{mode=v;store.set("xwdl-mode",v);syncSetup()});
 seg("netSeg",v=>{net=v;syncSetup()});
@@ -1004,6 +1060,15 @@ function syncSetup(){
   syncSettings();
 }
 function showSetup(){closeAll();$("end").classList.remove("show");if(MULTI&&mode!=="easy"&&mode!=="hard")mode=DC?"online":"";resumeOffers();syncSetup();$("setup").classList.add("show");if(DC)dcWatch()}
+// Discord gives the game whatever room is left beside its chat; if that's too small for a comfortable board, say how to get more (once per visit)
+function roomTip(){
+  if(!MULTI||roomTip.done||$("tip"))return;
+  if(innerHeight>=440&&innerWidth>=400)return;
+  const t=document.createElement("div");t.id="tip";t.setAttribute("role","status");
+  t.innerHTML=`<span>Tight on space? Hide Discord's chat, or pop the game out with the button at the bottom right of the game, for a bigger board.</span><button>OK</button>`;
+  t.querySelector("button").onclick=()=>{roomTip.done=true;t.remove()};document.body.appendChild(t);
+}
+addEventListener("resize",()=>{clearTimeout(roomTip.t);roomTip.t=setTimeout(()=>{if($("tip")&&innerHeight>=440&&innerWidth>=400)$("tip").remove();else roomTip()},400)});
 // in Discord, while you're on the setup screen, watch this call's room: if someone else starts a game, show their invitation
 let dcWatchT=null,dcSkip=false; // dcSkip: you turned down the game that's open now, so don't keep offering it
 function dcWatch(){clearTimeout(dcWatchT);dcWatchT=setTimeout(()=>{if(!DC||!shown("setup")||NET)return;
@@ -1188,6 +1253,7 @@ applyGame();
   }else if(DISCORD)discordBoot();
   else if(LOOP&&q.get("dc")){DC={sdk:{commands:{openInviteDialog:async()=>{}}},room:"dc-loop",token:"loop-"+q.get("dc"),name:q.get("dc").slice(0,12)};$("n1").value=DC.name;dcLobby()} // tests: a pretend Discord call
   else showSetup();
+  setTimeout(roomTip,1500);
 }
 }
 </script>
