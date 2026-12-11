@@ -158,15 +158,18 @@ room = new Room(null, io); saved = null; socks.length = 0;
   assert.equal(saved.phase, "play");
   saved.phase = "over"; room = new Room(structuredClone(saved), io); // game finished
   assert.equal(connect("dc2", { mode: "create", code, token: "dC", name: "Eve" }).last().t, "taken", "an outsider still can't, straight after it ends");
+  assert.equal(connect("db1", { mode: "create", code, token: "dB", name: "Finn", s: "us-0-n-0-c" }).last().t, "taken", "not while Zoe (the host) is still on the results screen");
+  for (const s of socks) if (s.meta && s.meta.tok === "dA") s.close(); room.closed();
   const B2 = connect("db2", { mode: "create", code, token: "dB", name: "Finn", s: "us-0-n-0-c" });
-  assert.equal(B2.last().t, "lobby", "either player can set up the next game");
+  assert.equal(B2.last().t, "lobby", "either player can set up the next game once the others have gone");
   assert.equal(saved.seats[0].token, "dB"); assert.equal(saved.seats.length, 1); assert.equal(saved.settings.mode, "coop");
   const A2 = connect("da2", { mode: "join", token: "dA", name: "Zoe" }); say(B2, { t: "start" });
   assert.equal(A2.last("view").P[1].name, "Finn"); assert.equal(saved.phase, "play");
   saved.phase = "over"; room = new Room(structuredClone(saved), io);
   const B3 = connect("db3", { mode: "create", code, token: "dB", name: "Finn" });
   assert.equal(B3.last().t, "lobby", "the host can also start afresh after a finished game");
-  assert.equal(saved.seats.length, 1);
+  assert.deepEqual(saved.seats.map(x => x.name), ["Finn", "Zoe"], "bringing along whoever's still here");
+  assert.equal(A2.last().t, "lobby"); assert.equal(A2.last().you, 1);
 }
 console.log("discord room tests passed");
 
@@ -201,7 +204,8 @@ const whose = (...ps) => ps[saved.game.turn];
   say(C, { t: "propose", s: "us-20-c-0-c" }); assert.equal(saved.settings.spell, "uk", "a guest can't change settings");
   say(A, { t: "propose", s: "us-20-c-0-c" }); assert.equal(saved.settings.spell, "us"); assert.equal(saved.settings.mode, "coop"); assert.equal(C.last("view").answer.ok, true);
   // --- rematch: the next player round the table starts ---
-  say(B2, { t: "again" }); assert.equal(saved.game.starter, 1); assert.equal(saved.game.left, 12, "co-op challenging, 3 players: 4 turns each");
+  say(B2, { t: "again" }); assert.equal(saved.phase, "over", "only the host starts the next game");
+  say(A, { t: "again" }); assert.equal(saved.game.starter, 1); assert.equal(saved.game.left, 12, "co-op challenging, 3 players: 4 turns each");
 }
 {
   // --- five seats, the last one starts the game; a sixth is turned away ---
@@ -269,9 +273,42 @@ const three = (s = "uk-0-n-0-b") => {
   const [A, B, C] = three(); miss(A);
   B.close(); room.closed(); assert.equal(A.last("view").away, true, "Ben's turn, Ben's gone"); assert.equal(alarmAt, now + 60e3);
   tick(30e3); assert.equal(saved.game.turn, 1); tick(31e3); assert.equal(saved.game.turn, 2, "skipped"); assert.match(A.last("view").msg, /Ben is away: turn skipped/);
-  miss(C); miss(A); assert.equal(saved.game.turn, 1); // round to Ben again
-  const B2 = connect("tb2", { mode: "join", token: "b", name: "Ben" }); assert.equal(saved.game.goneAt, 0, "back in time"); assert.equal(alarmAt, null);
+  assert.equal(A.last("view").P[1].gone, true, "Ben shows as gone");
+  miss(C); miss(A); assert.equal(saved.game.turn, 2, "next time round, Ben's passed over straight away"); assert.equal(alarmAt, null);
+  const B2 = connect("tb2", { mode: "join", token: "b", name: "Ben" }); assert.equal(saved.game.P[1].gone, false, "back again");
+  miss(C); assert.equal(saved.game.turn, 0); miss(A); assert.equal(saved.game.turn, 1, "Ben's turns come round again");
   miss(B2); assert.equal(saved.game.turn, 2);
+}
+{
+  const [A, B, C] = three(); miss(A); B.close(); room.closed(); tick(61e3); assert.equal(saved.game.turn, 2); assert.equal(saved.game.P[1].gone, true);
+  const g = saved.game; g.solved = { A1: 0 }; g.P[0].pts = 1; g.turn = 0; rehydrate();
+  say(A, { t: "guess", slot: "A2", w: g.ans.A2 }); assert.equal(saved.phase, "play", "Cat could still catch Ana");
+  const h = saved.game; h.solved = { A1: 0, A2: 0, D1: 2 }; h.P[0].pts = 2; h.P[2].pts = 1; h.turn = 0; h.known = {}; rehydrate();
+  say(A, { t: "guess", slot: "A3", w: h.ans.A3 }); assert.equal(saved.phase, "won", "3-1-0 with one word left: Ben's gone, Cat can't catch up");
+  // --- end of game: only the host chooses; someone who arrives now waits for the next game ---
+  say(C, { t: "reveal" }); assert.equal(saved.phase, "won", "Cat can't end it for everyone");
+  const D = connect("td", { mode: "join", token: "d", name: "Dot" }); assert.equal(D.last().t, "lobby"); assert.equal(D.last().phase, "next"); assert.deepEqual(saved.wait.map(x => x.name), ["Dot"]);
+  assert.deepEqual(A.last("view").waiting, ["Dot"]);
+  say(A, { t: "reveal" }); assert.equal(saved.phase, "over"); assert.equal(D.last().over, true);
+  say(C, { t: "again" }); assert.equal(saved.phase, "over", "Cat can't start the next game");
+  say(A, { t: "again" }); assert.deepEqual(saved.seats.map(x => x.name), ["Ana", "Cat", "Dot"], "Ben's dropped, Dot's dealt in");
+  assert.equal(D.last("view").P[0].name, "Dot"); assert.equal(saved.wait.length, 0); assert.equal(saved.game.starter, 0);
+  // --- the host leaves: the next player still here takes over ---
+  saved.phase = "over"; rehydrate(); A.close(); room.closed();
+  assert.equal(C.last("view").host, 0, "Cat leads now"); say(C, { t: "again" }); assert.deepEqual(saved.seats.map(x => x.name), ["Cat", "Dot"]);
+  // --- down to one: back to the lobby to wait for more ---
+  saved.phase = "over"; rehydrate(); D.close(); room.closed(); say(C, { t: "again" }); assert.equal(saved.phase, "lobby"); assert.equal(C.last().you, 0);
+}
+{
+  // --- a newcomer in the queue can leave it ---
+  const [A, B, C] = three(); const E = connect("te", { mode: "join", token: "e", name: "Eve" }); assert.deepEqual(saved.wait.map(x => x.name), ["Eve"]);
+  say(E, { t: "leave" }); assert.equal(saved.wait.length, 0);
+  // the host changes settings in the lobby; nobody else can
+  fresh(); const L = connect("la", { mode: "create", code: "dc-i-set", token: "a", name: "Ana", s: "uk-0-n-0-b" }), M = connect("lb", { mode: "join", token: "b", name: "Ben" });
+  say(M, { t: "set", s: "us-0-n-0-c" }); assert.equal(saved.settings.mode, "battle");
+  say(L, { t: "set", s: "us-0-n-0-c" }); assert.equal(saved.settings.mode, "coop"); assert.equal(M.last().settings.mode, "coop");
+  // two-player invite rooms keep their old rules
+  fresh(); connect("h2", { mode: "create", code: "SET2", token: "a", name: "A" }); assert.equal(saved.max, 2);
 }
 {
   // --- a room saved before this version (seats [host, null], sockets that only know their seat number) still works ---
